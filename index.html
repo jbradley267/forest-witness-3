@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ForestWitness3</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="loading"><h1>ForestWitness3</h1><div class="track"><div id="bar"></div></div><p>Gathering the forest…</p></div>
+    <div id="hint"></div>
+    <div id="topbar"><div class="lamps"></div><button data-act="sniff">Sniff</button><button data-act="pedestal">Pedestal</button><button data-act="tools">Tools</button><button data-act="bark">Bark</button><button data-act="audio">Audio: On</button><button data-act="restart">Restart</button></div>
+    <div id="help">Click the ground to walk &middot; double-click to run &middot; click Oscar to sniff &middot; click the pedestal to study it &middot; drag to look &middot; wheel to zoom &middot; <b>T</b> tools &middot; <b>H</b> inspector</div>
+    <div id="puzzle" hidden><div class="title"></div><canvas width="900" height="900"></canvas><div class="bar"><button data-nav="-1">&#8249; Previous</button><span>Click Oscar to start &middot; trace to the exit &middot; right-click to cancel</span><button data-nav="1">Next &#8250;</button><button data-act="back">Step back</button></div></div>
+    <div id="toast"></div>
+    <div id="inspector" hidden></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "forestwitness3",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/verify-assets.js && node scripts/verify-puzzles.mjs && vite build",
+    "preview": "vite preview",
+    "verify:assets": "node scripts/verify-assets.js",
+    "verify:puzzles": "node scripts/verify-puzzles.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  }
+}
