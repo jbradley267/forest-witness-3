@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { G } from './world/groves.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { assetUrl, TEXTURE_SETS, HDRI } from './config.js';
 
@@ -97,6 +98,9 @@ export async function loadAssets(setName, texRes = '2k', onProgress = () => {}) 
     tex[k] = await loadLayer(set[k], colors[k], texRes);
     onProgress(++done / (keys.length + 1));
   }));
+
+  // a grove with a cliff (Cascade Falls) also needs its rock: your rock_wall.png (or Poly Haven's cliff_side)
+  if (G.ground.cliff) tex.cliff = await loadLayer(G.ground.cliff.texture ? { file: G.ground.cliff.texture } : { dir: 'textures/cliff_side' }, '#5d5a55', texRes);
 
   // ForestWitness2 pedestal wood for the puzzle stands (falls back to plain wood colour).
   let pedestalWood = null;

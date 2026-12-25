@@ -7,15 +7,20 @@
 //     dots:   ['n:x,y' | 'h:x,y' | 'v:x,y'],   // on a node or on an edge
 //     cells:  [{ x, y, type: 'square' | 'star', color }
 //              | { x, y, type: 'shape', blocks: [[dx, dy], ...], rotatable?: true, color }
-//              | { x, y, type: 'triangle', count: 1 | 2 | 3 }] }
+//              | { x, y, type: 'triangle', count: 1 | 2 | 3 }
+//              | { x, y, type: 'eraser' }] }
 // Rules (as in ForestWitness2):
 //   - the line runs from start to exit along edges, never reusing a node or crossing a broken edge
 //   - it must pass every dot
 //   - squares of different colours must end up in different regions
 //   - each star's region must hold exactly two elements of its colour (stars, squares and shapes)
+//   - symmetry (p.symmetry = true): a twin line mirrors yours left-to-right, from the mirrored start
+//     to the mirrored exit. The two lines may not meet. Every rule counts both lines.
 //   - triangles: the line must run along exactly `count` of that cell's four sides
 //   - shape blocks (The Witness's tetris pieces): the region holding them must be exactly the size of
 //     all its shapes together and be tileable by them - same orientation as drawn, unless rotatable
+//   - erasers (The Witness's Y): each one cancels exactly one element in its region that would
+//     otherwise break a rule. An eraser with nothing wrong to cancel is itself a mistake.
 
 export const edgeKey = (a, b) => {
   const [x1, y1] = a, [x2, y2] = b;
@@ -23,6 +28,9 @@ export const edgeKey = (a, b) => {
   return `v:${x1},${Math.min(y1, y2)}`;
 };
 export const nodeKey = ([x, y]) => `n:${x},${y}`;
+/** Symmetry: where the twin line is when yours is at [x, y]. */
+export const mirrorNode = (p, [x, y]) => [p.w - x, y];
+export const mirrorPath = (p, path) => path.map((n) => mirrorNode(p, n));
 
 // ---- shape blocks ---------------------------------------------------------------------------
 /** Offsets moved so the first block (top row, leftmost) is at (0,0); sorted so equal shapes compare equal. */
@@ -64,8 +72,8 @@ export function tiles(regionCells, shapes, w, h) {
     for (let i = 0; i < shapes.length; i++) {
       if (used[i]) continue;
       for (const o of orients[i]) {
-        const key = JSON.stringify(o);
-        if (tried.has(key)) continue;           // identical piece already tried here
+        const key = (orients[i].key ??= JSON.stringify(orients[i])) + '|' + JSON.stringify(o);
+        if (tried.has(key)) continue;           // an identical piece (same turns allowed) already tried here
         tried.add(key);
         let ok = true;
         for (const [dx, dy] of o) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= w || y >= h || !free[y * w + x]) { ok = false; break; } }
@@ -129,6 +137,38 @@ export function regions(p, pathEdges) {
   return { id, list };
 }
 
+/** Which of these elements break a rule in this region (erasers aside). sidesOf(triangle) = sides used. */
+export function regionErrors(items, regionCells, w, h, sidesOf) {
+  const errs = [];
+  const sq = items.filter((c) => c.type === 'square');
+  if (new Set(sq.map((c) => c.color)).size > 1) errs.push(...sq);
+  for (const st of items) if (st.type === 'star' && items.filter((c) => c.type !== 'triangle' && c.color === st.color).length !== 2) errs.push(st);
+  for (const t of items) if (t.type === 'triangle' && sidesOf(t) !== t.count) errs.push(t);
+  const shapes = items.filter((c) => c.type === 'shape');
+  if (shapes.length && !tiles(regionCells, shapes, w, h)) errs.push(...shapes);
+  return errs;
+}
+
+/** One region, erasers included: { ok, errors, erased }. Each eraser cancels one element that is wrong. */
+export function checkRegion(items, regionCells, w, h, sidesOf) {
+  const erasers = items.filter((c) => c.type === 'eraser'), rest = items.filter((c) => c.type !== 'eraser');
+  const errs = regionErrors(rest, regionCells, w, h, sidesOf);
+  if (!erasers.length) return { ok: !errs.length, errors: errs, erased: [] };
+  if (!errs.length) return { ok: false, errors: erasers, erased: [] };          // nothing for them to cancel
+  const k = erasers.length, cand = [...new Set(errs)];
+  let found = null;
+  const choose = (from, chosen) => {
+    if (found) return;
+    if (chosen.length === k) {
+      if (!regionErrors(rest.filter((c) => !chosen.includes(c)), regionCells, w, h, sidesOf).length) found = chosen.slice();
+      return;
+    }
+    for (let i = from; i < cand.length; i++) { chosen.push(cand[i]); choose(i + 1, chosen); chosen.pop(); }
+  };
+  choose(0, []);
+  return found ? { ok: true, errors: [], erased: [...found, ...erasers] } : { ok: false, errors: [...new Set([...errs, ...erasers])], erased: [] };
+}
+
 /**
  * Check a finished path (array of [x, y] nodes from start to exit).
  * Returns { ok, errors: [{ kind, at }] } - errors point at the elements that are wrong.
@@ -149,16 +189,32 @@ export function validate(p, path) {
       pathEdges.add(ek);
     }
   }
-  for (const d of p._dots) if (!(seen.has(d) || pathEdges.has(d))) errors.push({ kind: 'dot', at: d });
-  for (const c of p.cells) {
-    if (c.type !== 'triangle') continue;
-    const sides = [`h:${c.x},${c.y}`, `h:${c.x},${c.y + 1}`, `v:${c.x},${c.y}`, `v:${c.x + 1},${c.y}`].filter((k) => pathEdges.has(k)).length;
-    if (sides !== c.count) errors.push({ kind: 'triangle', at: c });
+  if (p.symmetry) {
+    // the twin line: mirrored; it must not touch yours or cross a broken edge
+    const twin = mirrorPath(p, path);
+    for (let i = 0; i < twin.length; i++) {
+      const k = nodeKey(twin[i]);
+      if (seen.has(k)) return { ok: false, errors: [{ kind: 'collide' }] };
+      if (i > 0) { const ek = edgeKey(twin[i - 1], twin[i]); if (p._broken.has(ek)) return { ok: false, errors: [{ kind: 'edge' }] }; }
+    }
+    for (let i = 0; i < twin.length; i++) { seen.add(nodeKey(twin[i])); if (i > 0) pathEdges.add(edgeKey(twin[i - 1], twin[i])); }
   }
-
+  for (const d of p._dots) if (!(seen.has(d) || pathEdges.has(d))) errors.push({ kind: 'dot', at: d });
+  const sidesOf = (c) => [`h:${c.x},${c.y}`, `h:${c.x},${c.y + 1}`, `v:${c.x},${c.y}`, `v:${c.x + 1},${c.y}`].filter((k) => pathEdges.has(k)).length;
   const { id, list } = regions(p, pathEdges);
   const inRegion = list.map(() => []);
   for (const c of p.cells) inRegion[id[c.y * p.w + c.x]].push(c);
+  if (p.cells.some((c) => c.type === 'eraser')) {
+    // with erasers, every rule is judged region by region
+    const erased = [];
+    inRegion.forEach((cells, r) => {
+      const res = checkRegion(cells, list[r].map(([x, y]) => y * p.w + x), p.w, p.h, sidesOf);
+      res.errors.forEach((c) => errors.push({ kind: c.type, at: c }));
+      erased.push(...res.erased);
+    });
+    return { ok: errors.length === 0, errors, erased, regions: list, pathEdges };
+  }
+  for (const c of p.cells) if (c.type === 'triangle' && sidesOf(c) !== c.count) errors.push({ kind: 'triangle', at: c });
   inRegion.forEach((cells, r) => {
     const shapes = cells.filter((c) => c.type === 'shape');
     if (shapes.length && !tiles(list[r].map(([x, y]) => y * p.w + x), shapes, p.w, p.h)) shapes.forEach((c) => errors.push({ kind: 'shape', at: c }));
@@ -267,19 +323,28 @@ export function compile(p) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H) l.push(nid(nx, ny)); }
     grid4.push(Int32Array.from(l));
   }
-  const cellShape = new Array(C).fill(null);
+  const cellShape = new Array(C).fill(null), cellObj = new Array(C).fill(null);
   for (const c of p.cells) {
     const i = c.y * p.w + c.x;
-    cellType[i] = c.type === 'square' ? 0 : c.type === 'star' ? 1 : c.type === 'shape' ? 2 : 3;
-    cellColor[i] = c.type === 'triangle' ? -1 : colorId(c.color || 'yellow');   // triangles have no colour (stars ignore them)
+    cellType[i] = c.type === 'square' ? 0 : c.type === 'star' ? 1 : c.type === 'shape' ? 2 : c.type === 'eraser' ? 4 : 3;
+    cellColor[i] = c.type === 'triangle' || c.type === 'eraser' ? -1 : colorId(c.color || 'yellow');
+    cellObj[i] = c;   // triangles have no colour (stars ignore them)
     if (c.type === 'shape') cellShape[i] = c;
     if (c.type === 'triangle') triCount[i] = c.count;
+  }
+  // symmetry: each node's and edge's mirror image (left <-> right)
+  const mir = new Int32Array(N), mirE = new Int32Array(E), brokenE = new Uint8Array(E);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) mir[nid(x, y)] = nid(p.w - x, y);
+  for (const [k, e] of edgeIdOf) {
+    const [t, xy] = k.split(':'); const [x, y] = xy.split(',').map(Number);
+    mirE[e] = t === 'h' ? edgeIdOf.get(`h:${p.w - 1 - x},${y}`) : edgeIdOf.get(`v:${p.w - x},${y}`);
+    if (p._broken.has(k)) brokenE[e] = 1;
   }
   const edgeDotList = [];
   for (let e = 0; e < E; e++) if (edgeDot[e]) edgeDotList.push(e);
   const nodeDotList = [];
   for (let n = 0; n < N; n++) if (nodeDot[n]) nodeDotList.push(n);
-  return { w: p.w, h: p.h, W, N, E, C, adj, nodeDot, edgeDot, totalDots, cellNb, cellType, cellColor, cellShape, triCount, edgeCells, cellCorners, border, nodeOf, grid4, edgeDotList, nodeDotList,
+  return { sym: !!p.symmetry, mir, mirE, brokenE, w: p.w, h: p.h, W, N, E, C, adj, nodeDot, edgeDot, totalDots, cellNb, cellType, cellColor, cellShape, cellObj, hasEraser: p.cells.some((c) => c.type === 'eraser'), erasers: p.cells.filter((c) => c.type === 'eraser').length, triCount, edgeCells, cellCorners, border, nodeOf, grid4, edgeDotList, nodeDotList,
     hasTri: triCount.some((t) => t >= 0), start: nid(p.start[0], p.start[1]), exit: nid(p.exit[0], p.exit[1]), hasCells: p.cells.length > 0 };
 }
 
@@ -295,9 +360,11 @@ export function solveFast(p, limit = 50) {
   const visited = new Uint8Array(g.N), onPath = new Uint8Array(g.E);
   const region = new Int32Array(g.C), stack = new Int32Array(g.C), counts = new Int32Array(16);
   const triUsed = new Int8Array(g.C);
+  let overN = 0;                                         // triangles currently over their count
   const reach = new Uint8Array(g.N), nstack = new Int32Array(g.N);
   const route = [g.start];
   let count = 0, first = null, dots = g.nodeDot[g.start];
+  if (g.sym) dots += g.nodeDot[g.mir[g.start]];
   const found = [];                                     // the first few solutions (the designer uses them)
 
   /** check areas; with `finalOnly`, only those no remaining path can still change */
@@ -307,7 +374,7 @@ export function solveFast(p, limit = 50) {
     let rid = 0;
     for (let s = 0; s < g.C; s++) {
       if (region[s] !== -1) continue;
-      let sp = 0, sqColor = -1, members = 0, shapeArea = 0, bad = false, open = false;
+      let sp = 0, sqColor = -1, members = 0, shapeArea = 0, bad = false, open = false, hasE = false;
       stack[sp++] = s; region[s] = rid;
       counts.fill(0);
       const cellsInRegion = [], all = [];
@@ -317,7 +384,8 @@ export function solveFast(p, limit = 50) {
         if (finalOnly && !open) { const k = g.cellCorners[c]; for (let j = 0; j < 4; j++) if (reach[k[j]]) { open = true; break; } }
         const t = g.cellType[c];
         if (t === 2) shapeArea += g.cellShape[c].blocks.length;
-        if (t === 3) { if (triUsed[c] !== g.triCount[c]) bad = true; }
+        if (t === 4) hasE = true;
+        else if (t === 3) { if (triUsed[c] !== g.triCount[c]) bad = true; }
         else if (t >= 0) {
           cellsInRegion.push(c);
           counts[g.cellColor[c]]++;
@@ -336,6 +404,11 @@ export function solveFast(p, limit = 50) {
       }
       rid++;
       if (finalOnly && open) continue;               // still open: the path may yet split it
+      if (hasE) {                                    // erasers: the slower, careful check for this region
+        const items = all.map((c) => g.cellObj[c]).filter(Boolean);
+        if (!checkRegion(items, all, g.w, g.h, (q) => triUsed[q.y * g.w + q.x]).ok) return false;
+        continue;
+      }
       if (bad) return false;
       for (const c of cellsInRegion) if (g.cellType[c] === 1 && counts[g.cellColor[c]] !== 2) return false;
       if (shapeArea) {
@@ -351,17 +424,23 @@ export function solveFast(p, limit = 50) {
     reach.fill(0);
     let sp = 0;
     const a0 = g.adj[head];
-    for (let i = 0; i < a0.length; i += 2) { const n = a0[i]; if (!visited[n] && !reach[n]) { reach[n] = 1; nstack[sp++] = n; } }
+    const free = (n) => !visited[n] && !reach[n] && !(g.sym && (g.mir[n] === n || visited[g.mir[n]]));
+    for (let i = 0; i < a0.length; i += 2) { const n = a0[i]; if (free(n)) { reach[n] = 1; nstack[sp++] = n; } }
     while (sp) {
       const n = nstack[--sp], a = g.adj[n];
-      for (let i = 0; i < a.length; i += 2) { const m = a[i]; if (!visited[m] && !reach[m]) { reach[m] = 1; nstack[sp++] = m; } }
+      for (let i = 0; i < a.length; i += 2) { const m = a[i]; if (free(m)) { reach[m] = 1; nstack[sp++] = m; } }
     }
     if (!reach[g.exit]) return false;
+    if (g.sym) {
+      // the twin can go wherever yours can, mirrored
+      for (let n = 0; n < g.N; n++) if (reach[n] === 1) reach[g.mir[n]] |= 2;
+    }
+    const isHead = (n) => n === head || (g.sym && n === g.mir[head]);
     for (const n of g.nodeDotList) if (!visited[n] && !reach[n]) return false;
     for (const e of g.edgeDotList) {
       if (onPath[e]) continue;
       const a = g.nodeOf[e * 2], b = g.nodeOf[e * 2 + 1];
-      if (!((reach[a] || a === head) && (reach[b] || b === head))) return false;
+      if (!((reach[a] || isHead(a)) && (reach[b] || isHead(b)))) return false;
     }
     return regionsOk(true);
   };
@@ -370,6 +449,7 @@ export function solveFast(p, limit = 50) {
     if (g.border[n]) return true;
     const k = g.grid4[n];
     for (let i = 0; i < k.length; i++) if (k[i] !== from && visited[k[i]]) return true;
+    if (g.sym) { const mk = g.grid4[g.mir[n]]; for (let i = 0; i < mk.length; i++) if (visited[mk[i]] && mk[i] !== g.mir[n]) return true; }
     return false;
   };
 
@@ -384,19 +464,37 @@ export function solveFast(p, limit = 50) {
     for (let i = 0; i < a.length; i += 2) {
       const n = a[i], e = a[i + 1];
       if (visited[n]) continue;
+      // symmetry: the twin steps to the mirror node along the mirror edge, at the same time
+      const m = g.sym ? g.mir[n] : -1, me = g.sym ? g.mirE[e] : -1;
+      if (g.sym && (m === n || visited[m] || g.brokenE[me] || me === e)) continue;
       let over = false;
-      if (g.hasTri) { const ec = g.edgeCells[e]; for (const c of ec) if (g.triCount[c] >= 0 && ++triUsed[c] > g.triCount[c]) over = true; }
+      // each eraser can cancel one triangle at most: stop once more triangles are over than there are erasers
+      const bump = (edge, d) => {
+        for (const c of g.edgeCells[edge]) {
+          if (g.triCount[c] < 0) continue;
+          const was = triUsed[c] > g.triCount[c];
+          triUsed[c] += d;
+          const now = triUsed[c] > g.triCount[c];
+          if (now !== was) overN += now ? 1 : -1;
+        }
+        if (overN > g.erasers) over = true;
+      };
+      if (g.hasTri) { bump(e, 1); if (g.sym) bump(me, 1); }
       if (!over) {
         visited[n] = 1; onPath[e] = 1; route.push(n);
-        dots += g.nodeDot[n] + g.edgeDot[e];
+        let add = g.nodeDot[n] + g.edgeDot[e];
+        if (g.sym) { visited[m] = 1; onPath[me] = 1; add += g.nodeDot[m] + g.edgeDot[me]; }
+        dots += add;
         step(n, node);
-        dots -= g.nodeDot[n] + g.edgeDot[e];
+        dots -= add;
         visited[n] = 0; onPath[e] = 0; route.pop();
+        if (g.sym) { visited[m] = 0; onPath[me] = 0; }
       }
-      if (g.hasTri) for (const c of g.edgeCells[e]) if (g.triCount[c] >= 0) triUsed[c]--;
+      if (g.hasTri) { over = false; bump(e, -1); if (g.sym) bump(me, -1); }
     }
   };
   visited[g.start] = 1;
+  if (g.sym) { if (g.mir[g.start] === g.start) return { count: 0, first: null, solutions: [] }; visited[g.mir[g.start]] = 1; }
   step(g.start, -1);
   const toXY = (i) => [i % g.W, Math.floor(i / g.W)];
   return { count, first: first && first.map(toXY), solutions: found.map((r) => r.map(toXY)) };

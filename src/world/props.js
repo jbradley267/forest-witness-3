@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { texture, positionWorld, normalWorld, vec3, float, mix, smoothstep, mx_noise_float, uv, vec2, normalMap, mx_fractal_noise_float, uniform } from 'three/tsl';
-import { mulberry32, heightAt, streamX, streamDistance, fbm } from './terrain.js';
+import { mulberry32, heightAt, streamX, streamDistance, fbm, STREAM } from './terrain.js';
 import { firSilhouetteTexture } from './foliageTextures.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -73,19 +73,20 @@ export function buildProps(tex, { seed = 41, rocks: rockCount = 26, logs: logCou
     if (streamDistance(x, z) < 3 || blocked(x, z)) continue;
     rocks.push({ x, z, size: 0.6 + Math.pow(rand(), 2) * 1.8 });
   }
-  for (let z = -60; z < 60; z += 2.5 + rand() * 4) {                // river rocks along the banks / in the water
+  for (let z = -60; z < 60 && !STREAM.none; z += 2.5 + rand() * 4) {                // river rocks along the banks / in the water
     const side = rand() < 0.5 ? -1 : 1, off = rand() < 0.35 ? (rand() - 0.5) * 1.6 : side * (1.6 + rand() * 1.4);
     rocks.push({ x: streamX(z) + off, z, size: 0.25 + rand() * 0.45 });
   }
   const rockGeos = [0, 1, 2, 3].map(() => boulderGeometry(rand, 1));
   rocks.forEach((rk) => {
     const m = new THREE.Mesh(rockGeos[(rand() * 4) | 0], rockMat);
-    m.scale.set(rk.size * (0.8 + rand() * 0.4), rk.size, rk.size * (0.8 + rand() * 0.4));
+    const sx = rk.size * (0.8 + rand() * 0.4), sz = rk.size * (0.8 + rand() * 0.4);
+    m.scale.set(sx, rk.size, sz);
     m.rotation.y = rand() * Math.PI * 2;
     m.position.set(rk.x, heightAt(rk.x, rk.z) - rk.size * 0.1, rk.z);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
-    if (rk.size > 0.6) colliders.push({ x: rk.x, z: rk.z, r: rk.size * 0.95 });
+    if (rk.size > 0.6) colliders.push({ x: rk.x, z: rk.z, r: Math.max(sx, sz) * 1.05 + 0.2 });   // (Oscar stays outside the widest side)
   });
 
   // --- Fallen logs: bark, mossy tops, sunk slightly into the litter --------------------------

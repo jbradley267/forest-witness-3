@@ -1,7 +1,7 @@
 // Dev tool: designs puzzles by picking a winding solution path, placing elements that agree with it,
 // then keeping only boards the solver says have very few solutions (hard to guess, still fair).
 // Usage: node scripts/gen-puzzles.mjs [stand] [index ...] > out.json   (seeded, so results repeat)
-import { prepare, regions, edgeKey, nodeKey, solveFast as solve, neighbours } from '../src/puzzles/engine.js';
+import { prepare, regions, edgeKey, nodeKey, solveFast as solve, neighbours, mirrorPath } from '../src/puzzles/engine.js';
 
 let seed = Number(process.env.SEED || 7);
 const rand = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -9,8 +9,10 @@ const pick = (a) => a[Math.floor(rand() * a.length)];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const COLORS = ['blue', 'yellow', 'green', 'white'];
 
-function randomPath(w, h, minFrac) {
+function randomPath(w, h, minFrac, sym = false) {
   const p = prepare({ w, h, broken: [], dots: [], cells: [], start: [0, h], exit: [w, 0, 'up'] });
+  // symmetry: your line stays in the left half (the twin has the right) and exits top-left
+  const ex = sym ? 0 : w, allowed = (n) => !sym || n[0] < w / 2;
   const total = (w + 1) * (h + 1);
   for (let attempt = 0; attempt < 4000; attempt++) {
     const path = [[0, h]], seen = new Set([nodeKey([0, h])]);
@@ -18,9 +20,9 @@ function randomPath(w, h, minFrac) {
     const dfs = (depth) => {
       if (depth > 20000) return false;
       const head = path[path.length - 1];
-      if (head[0] === w && head[1] === 0) return path.length >= total * minFrac;
+      if (head[0] === ex && head[1] === 0) return path.length >= total * minFrac;
       for (const n of shuffle(neighbours(p, head))) {
-        if (seen.has(nodeKey(n))) continue;
+        if (seen.has(nodeKey(n)) || !allowed(n)) continue;
         seen.add(nodeKey(n)); path.push(n);
         if (dfs(depth + 1)) return true;
         path.pop(); seen.delete(nodeKey(n));
@@ -60,19 +62,24 @@ function design(spec) {
   const { w, h } = spec;
   let best = Infinity;
   for (let tries = 0; tries < 400; tries++) {
-    const path = randomPath(w, h, spec.minFrac ?? 0.55);
+    const sym = !!spec.symmetry;
+    const path = randomPath(w, h, spec.minFrac ?? (sym ? 0.24 : 0.55), sym);
     if (!path) continue;
     const pathEdges = new Set();
-    for (let i = 1; i < path.length; i++) pathEdges.add(edgeKey(path[i - 1], path[i]));
+    // with symmetry, both lines count for every rule
+    const lines = sym ? [path, mirrorPath({ w }, path)] : [path];
+    for (const l of lines) for (let i = 1; i < l.length; i++) pathEdges.add(edgeKey(l[i - 1], l[i]));
+    const pathNodes = lines.flatMap((l) => l.slice(1, -1));
     const { id, list } = regions(prepare({ w, h }), pathEdges);
     if (list.length < (spec.minRegions ?? 3)) continue;
 
     // Every element below agrees with `path`, so the puzzle always stays solvable.
     const regionColor = list.map(() => null);      // colour reserved for squares in each region
-    const puzzle = { w, h, start: [0, h], exit: [w, 0, 'up'], broken: [], dots: [], cells: [] };
+    const puzzle = { w, h, start: [0, h], exit: sym ? [0, 0, 'up'] : [w, 0, 'up'], ...(sym ? { symmetry: true } : {}), broken: [], dots: [], cells: [] };
     const used = new Set();
-    const counts = { square: 0, star: 0, dot: 0, broken: 0, shape: 0, triangle: 0 };
-    const shapedRegion = list.map(() => false);
+    const counts = { square: 0, star: 0, dot: 0, broken: 0, shape: 0, triangle: 0, eraser: 0 };
+    const shapedRegion = list.map(() => false), lockedRegion = list.map(() => false);   // locked: holds an eraser and its mistake
+    const sidesOn = (x, y, es) => [`h:${x},${y}`, `h:${x},${y + 1}`, `v:${x},${y}`, `v:${x + 1},${y}`].filter((k) => es.has(k)).length;
     const allEdges = [];
     for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) { if (x < w) allEdges.push(`h:${x},${y}`); if (y < h) allEdges.push(`v:${x},${y}`); }
     const freeCells = (r) => r.filter(([x, y]) => !used.has(`${x},${y}`));
@@ -80,7 +87,7 @@ function design(spec) {
     const adders = {
       square: () => {
         const ri = Math.floor(rand() * list.length), spots = freeCells(list[ri]);
-        if (!spots.length) return false;
+        if (!spots.length || lockedRegion[ri]) return false;
         if (!regionColor[ri]) {
           // neighbouring regions may share a colour; only one colour per region is required
           regionColor[ri] = pick(COLORS.slice(0, spec.colors || 2));
@@ -93,7 +100,7 @@ function design(spec) {
       },
       star: () => {
         const ri = Math.floor(rand() * list.length), spots = shuffle(freeCells(list[ri]));
-        if (shapedRegion[ri]) return false;
+        if (shapedRegion[ri] || lockedRegion[ri]) return false;
         const inR = puzzle.cells.filter((c) => id[c.y * w + c.x] === ri);
         const sqColor = regionColor[ri];
         // star + one existing square of the region colour, or two new stars of an unused colour
@@ -107,7 +114,7 @@ function design(spec) {
       },
       // Shape blocks: cut a whole region into pieces and put each piece's symbol inside the region.
       shape: () => {
-        const cand = list.map((r, i) => i).filter((i) => !shapedRegion[i] && list[i].length >= 2 && list[i].length <= (spec.maxRegionArea || 8)
+        const cand = list.map((r, i) => i).filter((i) => !shapedRegion[i] && !lockedRegion[i] && list[i].length >= 2 && list[i].length <= (spec.maxRegionArea || 8)
           && !puzzle.cells.some((c) => c.type === 'star' && id[c.y * w + c.x] === i));
         if (!cand.length) return false;
         const ri = pick(cand), region = list[ri];
@@ -138,13 +145,35 @@ function design(spec) {
         }
         return false;
       },
-      dot: () => { const d = rand() < 0.5 ? pick([...pathEdges]) : nodeKey(pick(path.slice(1, -1))); if (puzzle.dots.includes(d)) return false; puzzle.dots.push(d); return true; },
+      // Eraser: a Y plus one element in the same region that is deliberately wrong - the Y cancels it.
+      eraser: () => {
+        for (const ri of shuffle(list.map((r, i) => i))) {
+          if (lockedRegion[ri]) continue;
+          const spots = shuffle(freeCells(list[ri]));
+          if (spots.length < 2) continue;
+          const [[ex, ey], [dx, dy]] = spots;
+          const inR = puzzle.cells.filter((c) => id[c.y * w + c.x] === ri);
+          const opts = [];
+          const sqC = inR.find((c) => c.type === 'square')?.color;
+          if (spec.max.square && sqC) opts.push(() => ({ x: dx, y: dy, type: 'square', color: pick(COLORS.slice(0, spec.colors || 2).filter((c) => c !== sqC)) }));
+          const starC = COLORS.slice(0, (spec.colors || 2) + 1).filter((c) => !inR.some((q) => q.color === c));
+          if (spec.max.star && starC.length && !shapedRegion[ri]) opts.push(() => ({ x: dx, y: dy, type: 'star', color: pick(starC) }));
+          if (spec.max.triangle) { const n = sidesOn(dx, dy, pathEdges); opts.push(() => ({ x: dx, y: dy, type: 'triangle', count: pick([1, 2, 3].filter((k) => k !== n)) })); }
+          if (spec.max.shape && shapedRegion[ri]) opts.push(() => ({ x: dx, y: dy, type: 'shape', blocks: [[0, 0]], color: 'yellow' }));
+          if (!opts.length) continue;
+          puzzle.cells.push({ x: ex, y: ey, type: 'eraser' }, pick(opts)());
+          used.add(`${ex},${ey}`); used.add(`${dx},${dy}`); lockedRegion[ri] = true;
+          return true;
+        }
+        return false;
+      },
+      dot: () => { const d = rand() < 0.5 ? pick([...pathEdges]) : nodeKey(pick(pathNodes)); if (puzzle.dots.includes(d)) return false; puzzle.dots.push(d); return true; },
       broken: () => { const e = pick(allEdges.filter((e) => !pathEdges.has(e) && !puzzle.broken.includes(e))); if (!e) return false; puzzle.broken.push(e); return true; },
     };
     const kinds = Object.keys(spec.max).filter((k) => spec.max[k] > 0);
     const targetAgainst = (alt) => {
       const altEdges = new Set();
-      for (let i = 1; i < alt.length; i++) altEdges.add(edgeKey(alt[i - 1], alt[i]));
+      for (const l of sym ? [alt, mirrorPath({ w }, alt)] : [alt]) for (let i = 1; i < l.length; i++) altEdges.add(edgeKey(l[i - 1], l[i]));
       const sides = (x, y, es) => [`h:${x},${y}`, `h:${x},${y + 1}`, `v:${x},${y}`, `v:${x + 1},${y}`].filter((k) => es.has(k)).length;
       const options = [];
       if (counts.triangle < (spec.max.triangle || 0)) {
@@ -215,10 +244,29 @@ const STAND3_SPECS = [
   { name: 'Ferncount', w: 6, h: 6, colors: 2, max: { triangle: 8, square: 6, dot: 3, broken: 3 }, min: { triangle: 5, square: 3 }, maxSolutions: 1, minRegions: 4, minElements: 12 },
   { name: 'Hollow Keeper', w: 6, h: 6, colors: 2, max: { triangle: 8, square: 5, star: 4, shape: 4, dot: 2, broken: 2 }, min: { triangle: 5, star: 2, shape: 2 }, maxSolutions: 1, minRegions: 5, minElements: 14, maxRegionArea: 6 },
 ];
+// Stand 4: symmetry. A twin line mirrors yours left-to-right; both must obey every rule and never meet.
+const STAND4_SPECS = [
+  { name: 'Mirror Pool', w: 4, h: 4, symmetry: true, max: { dot: 4, broken: 3 }, min: { dot: 2 }, maxSolutions: 2, minRegions: 2, minElements: 3 },
+  { name: 'Twin Falls', w: 5, h: 4, symmetry: true, colors: 2, max: { square: 6, dot: 3, broken: 3 }, min: { square: 3 }, maxSolutions: 1, minRegions: 3, minElements: 5 },
+  { name: 'Ledges', w: 6, h: 5, symmetry: true, max: { triangle: 6, dot: 2, broken: 3 }, min: { triangle: 3 }, maxSolutions: 1, minRegions: 3, minElements: 5 },
+  { name: 'Spray and Stone', w: 6, h: 5, symmetry: true, colors: 2, max: { star: 6, square: 4, dot: 2, broken: 3 }, min: { star: 2 }, maxSolutions: 1, minRegions: 3, minElements: 6 },
+  { name: 'Stone Steps', w: 6, h: 6, symmetry: true, colors: 2, max: { triangle: 6, square: 6, dot: 3, broken: 3 }, min: { triangle: 3, square: 2 }, maxSolutions: 1, minRegions: 4, minElements: 9 },
+  { name: 'Falls Keeper', w: 6, h: 6, symmetry: true, colors: 2, max: { triangle: 5, square: 4, star: 4, shape: 3, dot: 2, broken: 2 }, min: { triangle: 2, star: 2, shape: 1 }, maxSolutions: 1, minRegions: 4, minElements: 10, maxRegionArea: 6 },
+];
+// Stand 5 (the finale): erasers. A Y cancels one mistake in its region. 1-2 teach it with squares and
+// stars, 3-4 mix in triangles and shapes, 5-6 are 6x6 boards that bring the whole forest together.
+const STAND5_SPECS = [
+  { name: 'First Light', w: 4, h: 4, colors: 2, max: { eraser: 1, square: 6, broken: 4, dot: 1 }, min: { eraser: 1, square: 3 }, maxSolutions: 3, minRegions: 2, minElements: 5 },
+  { name: 'Lupine Path', w: 4, h: 4, colors: 2, max: { eraser: 1, star: 4, square: 3, broken: 2 }, min: { eraser: 1, star: 2 }, maxSolutions: 1, minRegions: 2, minElements: 5 },
+  { name: 'Paintbrush', w: 5, h: 5, max: { eraser: 2, triangle: 7, broken: 4, dot: 2 }, min: { eraser: 1, triangle: 4 }, maxSolutions: 2, minRegions: 3, minElements: 7 },
+  { name: 'Ridge Stones', w: 5, h: 5, max: { eraser: 1, shape: 4, dot: 3, broken: 4 }, min: { eraser: 1, shape: 2 }, maxSolutions: 2, minRegions: 3, minElements: 7, maxRegionArea: 6 },
+  { name: 'Snowfield', w: 6, h: 6, colors: 2, max: { eraser: 2, triangle: 10, square: 5, dot: 4, broken: 5 }, min: { eraser: 1, triangle: 4, square: 2 }, maxSolutions: 1, minRegions: 4, minElements: 12 },
+  { name: 'Summit Keeper', w: 6, h: 6, symmetry: true, colors: 2, max: { eraser: 2, triangle: 6, square: 4, star: 2, dot: 2, broken: 3 }, min: { eraser: 2, triangle: 3, square: 2 }, maxSolutions: 1, minRegions: 4, minElements: 11 },
+];
 // node scripts/gen-puzzles.mjs [stand] [index ...]  -> designs only those (handy for running in parallel)
 const [standArg, ...rest] = process.argv.slice(2).map(Number);
 const stand = standArg || 1;
-const SPECS = { 1: STAND1_SPECS, 2: STAND2_SPECS, 3: STAND3_SPECS }[stand];
+const SPECS = { 1: STAND1_SPECS, 2: STAND2_SPECS, 3: STAND3_SPECS, 4: STAND4_SPECS, 5: STAND5_SPECS }[stand];
 const only = rest;
 const out = SPECS.map((s, i) => [s, i]).filter(([, i]) => !only.length || only.includes(i))
   .map(([s, i]) => ({ id: `s${stand}-${i + 1}`, name: s.name, ...design(s) }));

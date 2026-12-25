@@ -27,9 +27,10 @@ export function createPedestal(scene, { x, z, facing = 0, woodTex, lamps = 6 }) 
     m.position.set(0, y, zOff); m.castShadow = m.receiveShadow = true; group.add(m); return m;
   };
   box(1.25, 0.22, 0.85, darkWood, 0.11);          // base
-  box(1.0, 1.15, 0.62, wood, 0.22 + 0.575);       // cabinet
-  box(1.2, 0.12, 0.8, darkWood, 1.43);            // cap
-  for (const s of [-1, 1]) { const post = box(0.1, 1.15, 0.1, darkWood, 0.795, 0.29); post.position.x = 0.47 * s; }
+  // a low header: the lamp row sits just above the board's frame, with the cap right above the lamps
+  box(1.0, 1.0, 0.62, wood, 0.22 + 0.5);          // cabinet
+  box(1.2, 0.1, 0.8, darkWood, 1.27);             // cap
+  for (const s of [-1, 1]) { const post = box(0.1, 1.0, 0.1, darkWood, 0.72, 0.29); post.position.x = 0.47 * s; }
 
   // puzzle panel (canvas texture), with a brass frame
   const panelCanvas = document.createElement('canvas');
@@ -48,13 +49,13 @@ export function createPedestal(scene, { x, z, facing = 0, woodTex, lamps = 6 }) 
   // six lamp rings: dark until a puzzle is solved, then warm gold
   const lampMats = [];
   for (let i = 0; i < lamps; i++) {
-    const xx = (i - (lamps - 1) / 2) * 0.13;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 8, 20), brass);
-    ring.position.set(xx, 1.2, 0.322); group.add(ring);
+    const xx = (i - (lamps - 1) / 2) * 0.095;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.009, 8, 20), brass);
+    ring.position.set(xx, 1.145, 0.322); group.add(ring);
     const m = new THREE.MeshStandardNodeMaterial({ color: 0x0c0a08, roughness: 0.4 });
     m.emissive = new THREE.Color(0xffc14d); m.emissiveIntensity = 0;
-    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), m);
-    bulb.position.set(xx, 1.2, 0.318); group.add(bulb);
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.026, 20), m);
+    bulb.position.set(xx, 1.145, 0.318); group.add(bulb);
     lampMats.push(m);
   }
 
@@ -70,10 +71,10 @@ export function createPedestal(scene, { x, z, facing = 0, woodTex, lamps = 6 }) 
     get risen() { return risen; },
     /** world position + direction of the viewing spot in front of the panel */
     viewPoint(dist = 2.05) {
-      // framed so the lamp row sits in the top of the screen, above the puzzle board overlay
+      // framed so the small lamp row sits near the top of the screen, just above the puzzle board overlay
       const fwd = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
       const centre = new THREE.Vector3(x, ground + 0.72, z);
-      return { eye: centre.clone().addScaledVector(fwd, dist).add(new THREE.Vector3(0, 0.23, 0)), look: centre.clone().add(new THREE.Vector3(0, -0.36, 0)) };
+      return { eye: centre.clone().addScaledVector(fwd, dist).add(new THREE.Vector3(0, 0.12, 0)), look: centre.clone().add(new THREE.Vector3(0, -0.47, 0)) };
     },
     front(dist = 1.2) { return new THREE.Vector3(x + Math.sin(facing) * dist, ground, z + Math.cos(facing) * dist); },
     rise(instant = false) {

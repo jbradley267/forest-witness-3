@@ -69,7 +69,7 @@ export class OscarController {
     const target = walking ? (fast ? 3.6 : 1.7) * Math.min(1, 0.35 + near / 1.2) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * (target ? 5 : 8));
 
-    if (f || r) { this.moveTarget = null; this.onArrive = null; }  // keys take over from a click
+    if (f || r) { this.moveTarget = null; this.onArrive = null; this.detourGoal = null; }  // keys take over from a click
     let steer = null;
     if (!f && !r && this.moveTarget && this.enabled && !this.sniffing) {
       const dx = this.moveTarget.x - this.pos.x, dz = this.moveTarget.z - this.pos.z, dist = Math.hypot(dx, dz);
@@ -80,7 +80,17 @@ export class OscarController {
         steer = Math.atan2(dx, dz);
         this.stuck = (this.lastDist !== undefined && Math.abs(this.lastDist - dist) < 0.002) ? (this.stuck || 0) + dt : 0;
         this.lastDist = dist;
-        if (this.stuck > 0.6) { this.moveTarget = null; this.onArrive = null; this.stuck = 0; }   // blocked: give up
+        if (this.stuck > 0.6) {                                       // wedged: step out sideways, then carry on
+          this.stuck = 0; this.lastDist = undefined;
+          const goal = this.detourGoal || { x: this.moveTarget.x, z: this.moveTarget.z, run: this.runToTarget, then: this.onArrive, tries: 0 };
+          if (++goal.tries > 4) { this.detourGoal = null; this.moveTarget = null; this.onArrive = null; }   // truly blocked: give up
+          else {
+            const ux = dx / dist, uz = dz / dist, side = goal.tries % 2 ? 1 : -1, w = 2.2 + goal.tries * 0.8;
+            this.detourGoal = goal;
+            this.moveTarget = new THREE.Vector3(this.pos.x - ux * 1.2 + -uz * side * w, 0, this.pos.z - uz * 1.2 + ux * side * w);
+            this.onArrive = () => { const g = this.detourGoal; this.detourGoal = null; if (g) { this.moveTo(g.x, g.z, g.run, g.then); this.detourGoal = g; } };
+          }
+        }
       }
     }
     if (steer !== null) {
@@ -99,8 +109,25 @@ export class OscarController {
       this.heading += THREE.MathUtils.clamp(d, -dt * 7, dt * 7);
     }
     if (this.speed > 0.01) {
-      this.pos.x += Math.sin(this.heading) * this.speed * dt;
-      this.pos.z += Math.cos(this.heading) * this.speed * dt;
+      // Slide along rocks and logs instead of pushing straight into them: drop the part of the step
+      // that heads into anything he is touching, so he walks round it toward where you clicked.
+      let mx = Math.sin(this.heading), mz = Math.cos(this.heading);
+      for (let pass = 0; pass < 2; pass++) for (const c of this.colliders) {
+        const dx = c.x - this.pos.x, dz = c.z - this.pos.z, d = Math.hypot(dx, dz);
+        if (d > c.r + 0.22 + 0.15 || d < 1e-4) continue;
+        const nx = dx / d, nz = dz / d, into = mx * nx + mz * nz;
+        if (into <= 0) continue;
+        mx -= into * nx; mz -= into * nz;
+        let m = Math.hypot(mx, mz);
+        if (m < 0.25) {                                            // walking straight at it: pick the side nearer the goal
+          let tx = -nz, tz = nx;
+          if (this.moveTarget && (tx * (this.moveTarget.x - this.pos.x) + tz * (this.moveTarget.z - this.pos.z)) < 0) { tx = -tx; tz = -tz; }
+          mx = tx; mz = tz; m = 1;
+        }
+        mx /= m; mz /= m;
+      }
+      this.pos.x += mx * this.speed * dt;
+      this.pos.z += mz * this.speed * dt;
     }
     for (const c of this.colliders) {
       const dx = this.pos.x - c.x, dz = this.pos.z - c.z, d = Math.hypot(dx, dz), min = c.r + 0.22;
@@ -108,7 +135,7 @@ export class OscarController {
     }
     // Oscar stays out of the stream: keep him on the bank he is on.
     const sx = streamX(this.pos.z), keep = STREAM.halfWidth + 0.45, off = this.pos.x - sx;
-    if (Math.abs(off) < keep) {
+    if (!STREAM.none && Math.abs(off) < keep) {
       const side = this.side ?? Math.sign(off || 1);
       this.pos.x = sx + side * keep;
       if (this.moveTarget && Math.sign(this.moveTarget.x - streamX(this.moveTarget.z)) !== side) { this.moveTarget = null; this.onArrive = null; }
@@ -116,6 +143,7 @@ export class OscarController {
     const rr = Math.hypot(this.pos.x, this.pos.z);
     if (rr > WORLD.playRadius) { this.pos.x *= WORLD.playRadius / rr; this.pos.z *= WORLD.playRadius / rr; }
     this.pos.y = heightAt(this.pos.x, this.pos.z);
+    for (const pl of this.platforms || []) if (Math.hypot(this.pos.x - pl.x, this.pos.z - pl.z) < pl.r) this.pos.y = Math.max(this.pos.y, pl.y);   // e.g. standing on a stump
     pushPos.value.copy(this.pos);
 
     // Oscar: follow the ground slope a little
@@ -141,7 +169,7 @@ export class OscarController {
     this.moveTarget = new THREE.Vector3(x, 0, z);
     this.runToTarget = run;
     this.onArrive = then;
-    this.lastDist = undefined; this.stuck = 0;
+    this.lastDist = undefined; this.stuck = 0; this.detourGoal = null;
   }
 
   placeCamera(dt) {

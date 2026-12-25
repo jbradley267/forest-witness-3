@@ -20,6 +20,9 @@ import { OscarController } from './oscar/oscarController.js';
 import { createGame } from './game/game.js';
 import { G, arrival, corridor } from './world/groves.js';
 import { createGate } from './world/gates.js';
+import { buildGorge } from './world/gorge.js';
+import { POOL } from './world/terrain.js';
+import { buildFlowers, sunsetSky, buildMountains } from './world/meadow.js';
 
 // ForestWitness3 - step 1: graphics prototype grove.
 
@@ -68,6 +71,10 @@ async function start() {
     scene.background = fogColor;
     scene.add(new THREE.HemisphereLight(0xc9d3cf, 0x3a3a2a, 1.4));
   }
+  if (G.light.sky) {                                     // Sunset Ridge: a painted sunset sky behind everything
+    scene.background = sunsetSky(G.light.sky, new THREE.Vector3(...G.light.sunPos).normalize());
+    scene.backgroundBlurriness = 0; scene.backgroundIntensity = 1;
+  }
   const sun = new THREE.DirectionalLight(G.light.sun, G.light.sunIntensity);
   sun.position.set(...G.light.sunPos);
   scene.add(sun, sun.target);
@@ -97,6 +104,12 @@ async function start() {
   const props = buildProps(assets.tex, { ...G.props, avoid: [...G.gates.map((g) => ({ x: g.x, z: g.z, r: 5 })), ...(G.keepClear || []), ...corridor(G.lead), ...corridor(G.clueTrail)] });
   scene.add(props.group);
   const gates = G.gates.map((g) => createGate(scene, g, props.makeRock));
+  const flowers = G.understory.flowers ? buildFlowers({ count: Q.grass * G.understory.flowers, seed: G.understory.seed + 5, treeSpots, avoid: [...G.gates.map((g) => ({ x: g.x, z: g.z, r: 4 })), ...corridor(G.lead, 1)] }) : null;
+  if (flowers) scene.add(flowers);
+  const mountains = G.light.mountains ? buildMountains(G.light.fog, new THREE.Vector3(...G.light.sunPos).normalize()) : null;
+  if (mountains) scene.add(mountains.group);
+  const gorge = G.ground.cliff ? buildGorge(assets.tex) : null;            // Cascade Falls: rock cliff, waterfall, spray
+  if (gorge) scene.add(gorge.group);
 
   // Alpha-to-coverage (soft leaf edges) needs hardware anti-aliasing. Without it (Lite) WebGPU can
   // draw ferns and needles as dark silhouettes, so plain alpha cut-outs are used instead.
@@ -105,7 +118,11 @@ async function start() {
   const birds = new Ambience(AUDIO.birds, 0.45);
 
   // Oscar is the hero; the old walking camera stays available as "Free camera" in the Inspector.
-  const colliders = [...trees.colliders, ...props.colliders, ...gates.flatMap((g) => g.colliders)];
+  const colliders = [...trees.colliders, ...props.colliders, ...gates.flatMap((g) => g.colliders), ...(gorge?.colliders || [])];
+  if (POOL) {   // Oscar keeps his paws dry at the pool too: a ring of circles following its outline
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, R = POOL.R(a); colliders.push({ x: POOL.x + Math.cos(a) * R * 0.62, z: POOL.z + Math.sin(a) * R * 0.62, r: R * 0.36 }); }
+    colliders.push({ x: POOL.x, z: POOL.z, r: POOL.r * 0.5 });
+  }
   const oscar = createOscar();
   scene.add(oscar.root);
   const controller = new OscarController(camera, canvas, oscar, colliders);
@@ -198,6 +215,9 @@ async function start() {
     const dt = Math.min(timer.getDelta(), 0.05);
     if (freeCam) walker.update(dt); else controller.update(dt);
     game.update(dt);
+    gorge?.update(dt, timer.getElapsed());
+    mountains?.update(camera);
+    flowers?.userData.update(camera);
     auto?.update(dt);
     lodTimer += dt;
     if (lodTimer > 0.25) { lodTimer = 0; trees.updateLod(camera.position); }
@@ -207,7 +227,7 @@ async function start() {
   loadingEl.classList.add('done');
   renderer.setAnimationLoop(frame);
 
-  if (import.meta.env.DEV) window.__fw3 = { THREE, renderer, scene, camera, walker, post, frame, trees, auto, choice, oscar, controller, game, playtest };
+  if (import.meta.env.DEV) window.__fw3 = { THREE, renderer, scene, camera, walker, post, frame, trees, auto, choice, oscar, controller, game, playtest, gorge };
 }
 
 start().catch((err) => {

@@ -74,6 +74,16 @@ export function createPlaytest({ game, controller, hud }) {
         return;
       }
       const c = site.clue.position;
+      if (site.kind === 'reflect') {                         // on the south-west bank, facing the middle of the pool
+        const t = site.clue.lookAt;
+        teleport(c.x, c.z, Math.atan2(t.x - c.x, t.z - c.z));
+        return;
+      }
+      if (site.kind === 'stones') {                          // at the open (south) side of the ring, looking in
+        teleport(c.x, c.z + 6.5, Math.PI);
+        hud.hint('The journey stones - click one, or sniff beside it.', 3000);
+        return;
+      }
       if (site.kind === 'view') {                            // a few steps behind the sitting stone
         teleport(c.x - site.clue.fwd.x * 3, c.z - site.clue.fwd.z * 3, site.clue.facing);
         return;

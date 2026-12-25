@@ -46,9 +46,47 @@ export const GROVES = {
     props: { rocks: 32, logs: 8, logSize: 1.2, seed: 63 },
     light: { fog: 0xa9a68f, fogDensity: 0.0075, sun: 0xffd9a4, sunIntensity: 2.0, sunPos: [30, 40, -35], exposure: 1.0 },
     spawn: { x: 0, z: 33, heading: Math.PI },
-    gates: [{ to: 2, x: 0, z: 39, facing: Math.PI, label: 'Cedar Creek' }],
+    gates: [{ to: 2, x: 0, z: 39, facing: Math.PI, label: 'Cedar Creek' }, { to: 4, x: -6, z: -42, facing: 0, label: 'Cascade Falls' }],
+    lead: [{ x: 4, z: 1 }, { x: 0, z: -8 }, { x: -5, z: -18 }, { x: -2, z: -29 }, { x: -6, z: -39.5 }],
+    keepClear: [{ x: 4, z: 9, r: 6.5 }, { x: 5.5, z: 3, r: 7 }],    // room to walk round the stump, and the view from it
+  },
+  4: {
+    id: 4, name: 'Cascade Falls',
+    blurb: 'A misty rock gorge, a waterfall and a still pool',
+    seed: 21,
+    // no creek here: the falls fill a still pool (the stream numbers only shape the pool's banks)
+    stream: { none: true, x0: 8, a1: 0, f1: 0, p1: 0, a2: 0, f2: 0, p2: 0, halfWidth: 1.5, bank: 3, depth: 0.7 },
+    ground: { relief: 4, hills: 30, needles: 0.9,
+      cliff: { z: -32, height: 11, width: 3, texture: 'textures/rock_wall.png' },   // rock cliff across the north of the grove
+      pool: { x: 8, z: -24, r: 5.5, turn: 2.44 } },            // the plunge pool under the falls (turn: which way its lobes face)
+    trees: { species: ['hemlock', 'hemlock', 'vinemaple', 'hemlock'], count: 150, seed: 71 },
+    understory: { ferns: 1.3, grass: 0.5, seed: 81 },
+    props: { rocks: 40, logs: 7, logSize: 1.1, seed: 93 },
+    light: { fog: 0x8e9a9e, fogDensity: 0.012, sun: 0xf2f0ff, sunIntensity: 1.4, sunPos: [20, 50, 30], exposure: 0.95 },
+    spawn: { x: 0, z: 33, heading: Math.PI },
+    gates: [{ to: 3, x: 0, z: 39, facing: Math.PI, label: 'Maple Hollow' }, { to: 5, x: -38, z: -4, facing: Math.PI / 2, label: 'Sunset Ridge' }],
+    lead: [{ x: 4, z: -11 }, { x: -6, z: -8 }, { x: -17, z: -3 }, { x: -28, z: -6 }, { x: -35.4, z: -4 }],
+    keepClear: [{ x: 4, z: -18.6, r: 4 }, { x: 1.5, z: -14, r: 3 }],   // the bank where the pool shows its secret, and the pedestal
+  },
+  5: {
+    id: 5, name: 'Sunset Ridge',
+    blurb: 'A high meadow of wildflowers at golden hour, under the mountain',
+    seed: 29,
+    // no creek: a small mountain tarn instead (the stream numbers only place it and shape its banks)
+    stream: { none: true, x0: -15, a1: 0, f1: 0, p1: 0, a2: 0, f2: 0, p2: 0, halfWidth: 1.5, bank: 3, depth: 0.6 },
+    ground: { relief: 7, hills: 34, needles: 0.35, litterTint: [1.15, 1.05, 0.62],
+      pool: { x: -15, z: -20, r: 6, turn: 0.8 } },
+    trees: { species: ['alpinefir', 'alpinefir', 'alpinefir', 'hemlock'], count: 70, seed: 47 },
+    understory: { ferns: 0.2, grass: 1.5, flowers: 1, seed: 87 },
+    props: { rocks: 34, logs: 3, logSize: 0.9, seed: 97 },
+    // golden hour: a low, warm sun from the west, clear air, a sunset sky and the mountain on the skyline
+    light: { fog: 0xd8b48e, fogDensity: 0.0048, sun: 0xffc488, sunIntensity: 2.2, sunPos: [-70, 22, -25], exposure: 1.0,
+      sky: { top: '#5d7fb8', mid: '#e7b98a', horizon: '#f6c27a' }, mountains: true },
+    spawn: { x: 0, z: 33, heading: Math.PI },
+    gates: [{ to: 4, x: 0, z: 39, facing: Math.PI, label: 'Cascade Falls' }],
     lead: null,
-    keepClear: [{ x: 4, z: 9, r: 3 }, { x: 5.5, z: 3, r: 7 }],      // the sitting stone and the view from it
+    stones: { x: 4, z: -2, r: 5 },                                      // the ring of journey stones (the pedestal rises inside)
+    keepClear: [{ x: 4, z: -2, r: 9 }],
   },
 };
 

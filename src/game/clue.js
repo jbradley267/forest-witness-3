@@ -165,3 +165,115 @@ export function createBoneClue(scene, spot, approach = null) {
     },
   };
 }
+
+/**
+ * Clue 2's find (Cedar Creek): a clump of decaying leaves heaped against the foot of a cedar, at the end
+ * of the scent trail. It sits there from the start like any other leaf litter; when Oscar sniffs it,
+ * leaves fly up and the clump brightens. The pile is a low mound wearing decaying_leaves.png (public/
+ * assets/textures), seen from above; without the picture a drawn pile of leaves stands in.
+ */
+export function createLeafClue(scene, spot, tree = null) {
+  const group = new THREE.Group();
+  group.name = 'clue-leaves';
+  const y = heightAt(spot.x, spot.z);
+  group.position.set(spot.x, y, spot.z);
+  scene.add(group);
+  // longer along the trunk than away from it, as leaves drift against a tree
+  const along = tree ? Math.atan2(spot.x - tree.x, spot.z - tree.z) : 0;
+  const R = 1.1, H = 0.42;                                         // a proper heap, standing out from the trunk
+  const geo = new THREE.CircleGeometry(1, 40, 0, Math.PI * 2);
+  {
+    // circle -> a soft dome that follows the ground; uv = top-down picture
+    const g2 = new THREE.PlaneGeometry(2, 2, 24, 24);
+    const p = g2.attributes.position, uv = g2.attributes.uv;
+    const ca = Math.cos(along), sa = Math.sin(along);
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i), v = p.getY(i), d = Math.hypot(u, v);
+      const k = Math.min(1, d), lump = 1 + 0.12 * Math.sin(u * 7 + 1) * Math.cos(v * 6);
+      const lx = u * R * 1.25, lz = v * R * 0.85;                   // local: x along the trunk, z away from it
+      const wx = lx * ca + lz * sa, wz = -lx * sa + lz * ca;
+      const h = d >= 1 ? -0.04 : H * Math.pow(1 - k * k, 0.8) * lump;
+      p.setXYZ(i, wx, heightAt(spot.x + wx, spot.z + wz) - y + h + 0.01, wz);
+      uv.setXY(i, (u + 1) / 2, (v + 1) / 2);
+    }
+    g2.computeVertexNormals();
+    geo.copy(g2);
+  }
+  const mat = new THREE.MeshStandardNodeMaterial({ map: drawnLeaves(), alphaTest: 0.35, roughness: 0.95, side: THREE.DoubleSide });
+  mat.emissive = new THREE.Color(0xffb347); mat.emissiveIntensity = 0;
+  const pile = new THREE.Mesh(geo, mat);
+  pile.receiveShadow = true; pile.castShadow = true;
+  group.add(pile);
+  new THREE.TextureLoader().load(assetUrl('textures/decaying_leaves.png'), (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    mat.map = tex; mat.needsUpdate = true;
+  }, undefined, () => {});
+
+  // loose leaves: a few lift off now and then when Oscar is close (something stirs underneath),
+  // and a whole flurry flies up when he noses in
+  const leafMat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
+  const N = 30;
+  const flyers = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.1, 0.065), leafMat, N);
+  flyers.frustumCulled = false; group.add(flyers);
+  const bits = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), life: 0 }));
+  const tint = new THREE.Color();
+  bits.forEach((b, i) => flyers.setColorAt(i, tint.setHSL(0.06 + Math.random() * 0.06, 0.6, 0.22 + Math.random() * 0.15)));
+  const launch = (b, up, out) => {
+    const a = Math.random() * Math.PI * 2, d = Math.random() * R * 0.6;
+    b.p.set(Math.cos(a) * d, H * 0.8, Math.sin(a) * d);
+    b.v.set(Math.cos(a) * out * (0.5 + Math.random()), up * (0.7 + Math.random() * 0.6), Math.sin(a) * out * (0.5 + Math.random()));
+    b.w.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+    b.life = 5;
+  };
+
+  let found = false, t = 0, stir = 1.5;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), none = new THREE.Vector3(0, 0, 0);
+  return {
+    position: new THREE.Vector3(spot.x, y, spot.z),
+    get found() { return found; },
+    reveal(instant = false) {
+      found = true;
+      if (!instant) bits.forEach((b) => launch(b, 2.4, 1));
+      else t = 10;
+    },
+    update(dt, camera) {
+      t += dt;
+      if (found) mat.emissiveIntensity = 0.12 + 0.06 * Math.sin(t * 2);   // a faint warm glow: found
+      else if (camera) {
+        // the camera trails a few metres behind Oscar, so this means "Oscar is close"
+        const near = Math.hypot(camera.position.x - spot.x, camera.position.z - spot.z) < 7.5;
+        if (near && (stir -= dt) <= 0) {
+          stir = 1.6 + Math.random() * 1.8;
+          for (let k = Math.random() < 0.4 ? 2 : 1; k > 0; k--) { const b = bits.find((q2) => q2.life <= 0); if (b) launch(b, 1.0, 0.25); }
+        }
+      }
+      let any = false;
+      bits.forEach((b, i) => {
+        if (b.life > 0) {
+          any = true;
+          b.life -= dt;
+          b.v.y -= 2.4 * dt; b.v.multiplyScalar(1 - dt * 1.3);        // they flutter down slowly
+          b.p.addScaledVector(b.v, dt);
+          if (b.p.y < 0.03) { b.p.y = 0.03; b.v.set(0, 0, 0); b.life = Math.min(b.life, 1.2); }   // settle, then vanish
+          else { b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt; }
+          flyers.setMatrixAt(i, m4.compose(b.p, q.setFromEuler(b.r), b.life > 0 ? one : none));
+        } else flyers.setMatrixAt(i, m4.compose(b.p, q, none));
+      });
+      flyers.instanceMatrix.needsUpdate = true;
+      flyers.visible = any;
+    },
+  };
+}
+
+/** Stand-in picture: a heap of brown and ochre leaves on a transparent canvas. */
+function drawnLeaves() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 260; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 112;
+    g.save(); g.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); g.rotate(Math.random() * 6.3);
+    g.fillStyle = `hsl(${20 + Math.random() * 25},${45 + Math.random() * 25}%,${16 + Math.random() * 22}%)`;
+    g.beginPath(); g.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

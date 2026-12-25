@@ -51,9 +51,18 @@ function trunkGeometry(rand, H, r0) {
 export const SPECIES = {
   fir: { H: [21, 9], r0: [0.38, 0.16], y0: [0.22, 0.08], maxL: [3.2, 1.3], droop: [0.22, 0.25], lift: 0.12, upturn: 0,
     leafTint: [1, 1, 1], leafMul: 0.82, barkTint: [1, 1, 1], moss: 0.75, gap: 4.8 },
+  // subalpine fir: short, very narrow spires with short stiff branches (high meadows)
+  alpinefir: { H: [13, 5], r0: [0.26, 0.1], y0: [0.12, 0.05], maxL: [1.5, 0.5], droop: [0.1, 0.12], lift: 0.22, upturn: 0.05,
+    leafTint: [0.92, 1.02, 0.98], leafMul: 0.78, barkTint: [0.9, 0.9, 0.95], moss: 0.3, gap: 5.5 },
   // bigleaf maple: shorter, stout, mossy trunk; a broad rounded crown of leafy clumps
   maple: { broadleaf: true, H: [15, 6], r0: [0.45, 0.25], y0: [0.34, 0.08], crownR: [5.6, 1.8], clumps: 48,
     leafTint: [1, 1, 1], leafMul: 0.95, barkTint: [0.85, 0.9, 0.85], moss: 1.0, gap: 6.5 },
+  // western hemlock: like the fir but softer, darker, with branch tips and leader that droop
+  hemlock: { H: [24, 8], r0: [0.4, 0.15], y0: [0.18, 0.06], maxL: [3.4, 1.2], droop: [0.36, 0.3], lift: 0.04, upturn: 0.08,
+    leafTint: [0.86, 1, 0.94], leafMul: 0.74, barkTint: [1.1, 0.92, 0.82], moss: 0.85, gap: 4.6 },
+  // vine maple: a small, many-stemmed understory tree; red and orange in autumn
+  vinemaple: { broadleaf: true, H: [3.5, 1.5], r0: [0.16, 0.05], y0: [0.08, 0.05], crownR: [2.2, 0.8], clumps: 26,
+    leafTint: [1.05, 0.78, 0.6], leafMul: 0.8, barkTint: [0.8, 0.85, 0.75], moss: 0.6, gap: 4 },
   cedar: { H: [30, 10], r0: [0.72, 0.3], y0: [0.18, 0.06], maxL: [5, 1.4], droop: [0.6, 0.35], lift: 0.05, upturn: 0.45,
     leafTint: [1, 1, 0.88], leafMul: 0.84, barkTint: [1.3, 0.86, 0.68], moss: 0.9, gap: 6.4 },
 };
@@ -183,7 +192,7 @@ export function buildTrees(tex, { density = 1, seed = 21, lodNear = 38, species 
   const materialsFor = (name) => {
     if (materials[name]) return materials[name];
     const sp = SPECIES[name];
-    const spray = name === 'cedar' ? cedarSprayTexture(seed + 1) : name === 'maple' ? mapleLeafTexture(seed + 1) : firSprayTexture(seed + 1);
+    const spray = name === 'cedar' ? cedarSprayTexture(seed + 1) : SPECIES[name].broadleaf ? mapleLeafTexture(seed + 1) : firSprayTexture(seed + 1);
     const bark = new THREE.MeshStandardNodeMaterial();
     const buv = uv().mul(vec2(1, 1));
     const barkCol = texture(tex.bark.diff, buv).rgb;

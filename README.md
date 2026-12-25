@@ -9,7 +9,26 @@ mist, where Oscar arrives, and the gates between groves. Only one grove is loade
 1. Mossy Clearing - Douglas firs around a quiet clearing. Stand 1.
 2. Cedar Creek - old-growth red cedars, a wider creek, big nurse logs, heavier mist. Stand 2.
 3. Maple Hollow - moss-draped bigleaf maples in autumn gold among a few firs. Stand 3.
+4. Cascade Falls - a misty rock gorge, a waterfall into a still pool, hemlocks and vine maple. Stand 4.
+5. Sunset Ridge - a high wildflower meadow at golden hour, subalpine firs, a tarn, and a snowy
+   volcano on the skyline. Stand 5, the finale. Flowers come from public/assets/textures/flowers/
+   (lupine, indian_paintbrush, arnica, aster, phlox, beargrass .png).
 Finishing a grove's stand opens the standing-stone gate to the next grove; paw prints lead there.
+
+## Stand 5 (Sunset Ridge) - the finale
+- New rule - erasers: a white Y cancels exactly one mistake in its region, and must have one to cancel.
+  Once solved, the Y and what it cancelled fade out. 1-2 teach it, 3-4 add triangles and shapes,
+  5-6 are 6x6 boards mixing everything (the last with the mirrored twin line).
+- New clue - the journey stones: four standing stones carved with a mushroom, leaves, bamboo and a paw
+  over water. Sniff them (or click one) in the order Oscar found those things; a wrong one darkens them
+  all. All four lit: the last pedestal rises inside the ring.
+- Solving all 30 puzzles shows the closing card.
+
+## Stand 4 (Cascade Falls)
+- New rule - symmetry: a pale-blue twin line mirrors yours left-to-right, from the second start to the
+  second exit. The lines may never meet, and every rule counts both lines.
+- New clue - a reflection: walk Oscar to the edge of the still pool, anywhere round it, and his own
+  reflection appears on the water in front of him (oscar_reflection.png). Sniffing leads to the pool.
 
 ## Stand 3 (Maple Hollow)
 - New rule - triangles: the line must run along exactly that many sides of the cell (1, 2 or 3).
@@ -22,7 +41,7 @@ Finishing a grove's stand opens the standing-stone gate to the next grove; paw p
 - New rule - shape blocks: the region a shape sits in must be covered exactly by the shapes inside it,
   drawn upright; tilted shapes may be turned.
 - New clue - a scent trail: once stand 1 is complete, sniffing shows faint paw prints near Oscar for a
-  few seconds. Follow them (sniff again to see more) to a buried bone; a second pedestal rises beside it.
+  few seconds. Follow them (sniff again to see more) to a heap of decaying leaves at the foot of a cedar; a second pedestal rises beside it.
 - Design more: `node scripts/gen-puzzles.mjs 2 [index ...]`.
  (Tools button or T)
 Like ForestWitness2's Tools: G1-G5 jump between groves; pick a puzzle (P1-P6), Focus Board, Solve Puzzle,
@@ -39,7 +58,7 @@ Solve Stand (all remaining puzzles), Go to Clue, Go to Pedestal, Reveal Clue, Re
 2. **Core loop** (this version): Oscar + follow camera, sniffing out a hidden clue, the first pedestal
    rising, puzzle engine with stand 1's six puzzles
 3. Full puzzle engine + rules + clue design, with a checker that proves all 30 puzzles are solvable
-4. Groves 2-5, each unique and built around its clues
+4. Groves 2-5, each unique and built around its clues (done)
 5. Animation, sound, puzzle placement, final polish, push to GitHub
 
 ## Run

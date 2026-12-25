@@ -9,8 +9,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b211c; }
 #loading .track { width: 260px; height: 3px; background: #ffffff22; }
 #bar { width: 0; height: 100%; background: #c9b27a; transition: width .3s; }
 
-#help { position: fixed; bottom: 14px; width: 100%; text-align: center; color: #f2efe6; opacity: .65;
-  font: 12px system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+/* dark pills with a thin gold edge (as in ForestWitness 2), readable over bright grass or sky */
+#help { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: 92vw; text-align: center;
+  color: #f3ecd8; font: 13px system-ui, sans-serif; background: rgba(18, 22, 16, 0.78); border: 1px solid rgba(214, 178, 92, 0.55);
+  border-radius: 16px; padding: 5px 16px; pointer-events: none; white-space: nowrap; }
+#help b { color: #f0c96a; }
 
 #inspector { position: fixed; top: 12px; right: 12px; width: 260px; padding: 12px; background: #111d; color: #ddd;
   font: 12px/1.6 ui-monospace, monospace; border: 1px solid #fff2; border-radius: 8px; max-height: 92vh; overflow: auto; }
@@ -26,16 +29,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1b211c; }
   background: #0009; color: #eee; font: 13px system-ui, sans-serif; opacity: 0; transition: opacity .5s; pointer-events: none; }
 #toast.show { opacity: 1; }
 
-#hint { position: fixed; bottom: 46px; width: 100%; text-align: center; color: #f6f0df; font: 16px Georgia, serif;
-  text-shadow: 0 1px 4px #000d; pointer-events: none; }
-#puzzle { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-  padding-bottom: 3vh; pointer-events: none; }   /* sits low, so the pedestal's six lamps show above it */
+#hint { position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); max-width: 86vw; text-align: center;
+  color: #f6f0df; font: 16px Georgia, serif; background: rgba(18, 22, 16, 0.8); border: 1px solid rgba(214, 178, 92, 0.6);
+  border-radius: 18px; padding: 6px 18px; pointer-events: none; }
+#hint:empty { display: none; }
+#puzzle { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding-top: 13vh; pointer-events: none; }   /* starts just under the pedestal's lamp row */
 #puzzle[hidden] { display: none; }
-#puzzle canvas { width: min(64vh, 70vw); height: min(64vh, 70vw); pointer-events: auto; border-radius: 6px;
+#puzzle canvas { width: min(72vh, 70vw); height: min(72vh, 70vw); pointer-events: auto; border-radius: 6px;
   box-shadow: 0 10px 40px #000a; cursor: crosshair; touch-action: none; }
-#puzzle .title { color: #f6f0df; font: 18px Georgia, serif; margin-bottom: 10px; text-shadow: 0 1px 4px #000c;
-  background: #141a14cc; padding: 3px 14px; border-radius: 14px; }
-#puzzle .bar { display: flex; gap: 14px; align-items: center; margin-top: 10px; color: #e8e2d0;
+#puzzle .title { color: #f6f0df; font: 15px Georgia, serif; margin-bottom: 5px; text-shadow: 0 1px 4px #000c;
+  background: #141a14cc; padding: 1px 12px; border-radius: 12px; }
+#puzzle .bar { display: flex; gap: 14px; align-items: center; margin-top: 7px; color: #e8e2d0;
   font: 12px system-ui, sans-serif; text-shadow: 0 1px 3px #000c; pointer-events: auto; }
 #puzzle .bar button { background: #2b241acc; color: #f3ead2; border: 1px solid #c9a96a88; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
 

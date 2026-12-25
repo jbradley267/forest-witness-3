@@ -6,7 +6,7 @@ import { createScentTrail, trailPoints } from './trail.js';
 import { G, travelTo } from '../world/groves.js';
 import { PuzzleBoard, drawBoard } from '../puzzles/board.js';
 import { GAME_KEY } from '../config.js';
-import { heightAt, streamDistance, STREAM } from '../world/terrain.js';
+import { heightAt, streamDistance, STREAM, POOL } from '../world/terrain.js';
 
 const TOTAL = 30;
 
@@ -20,14 +20,17 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   const scent = createScent(scene);
   const progress = loadProgress();
   const save = () => localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
-  const sites = createSites(scene, treeSpots, assets, controller.colliders);
+  controller.platforms = controller.platforms || [];
+  const sites = createSites(scene, treeSpots, assets, controller.colliders, controller.platforms);
   const prog = (s) => progress[s.key];
   const solvedFlags = (s) => s.puzzles.map((_, i) => !!prog(s).solved[i]);
   const complete = (s) => solvedFlags(s).every(Boolean);
   const standDone = (key) => STANDS[key].every((_, i) => progress[key]?.solved[i]);
-  const unlocked = (s) => !REQUIRES[s.key] || standDone(REQUIRES[s.key]);
+  // a grove can only be reached through a gate that opens once the stand before is done, so a clue in
+  // the grove you are in is always live (this also lets the Tools panel jump straight to any grove)
+  const unlocked = () => true;
   // which stand lives in which grove, so a gate knows when the grove beyond has woken
-  const GROVE_STAND = { 1: 's1', 2: 's2', 3: 's3' };
+  const GROVE_STAND = { 1: 's1', 2: 's2', 3: 's3', 4: 's4', 5: 's5' };
   const gateOpen = (g) => g.to < G.id || !REQUIRES[GROVE_STAND[g.to]] || standDone(REQUIRES[GROVE_STAND[g.to]]);
   // the lead: paw prints from this grove's pedestal to the gate on, once this grove's stand is done
   const lead = G.lead ? createScentTrail(scene, trailPoints(G.lead, controller.colliders, 0.62, 17)) : null;
@@ -129,7 +132,32 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
         hud.toast("Oscar's nose twitches - a new scent! Paw prints lead away from the pedestal.", 6000);
         hud.hint('Follow the prints - sniff (click Oscar) to see more of them.', 7000);
       }, 2600);
+    } else if (G.id === 5) {
+      setTimeout(() => {
+        if (totalSolved() >= TOTAL) showEnding();
+        else hud.toast(`${s.label} is complete! ${totalSolved()}/${TOTAL} - some lamps in the other groves are still dark.`, 6000);
+      }, 2600);
     } else setTimeout(() => hud.toast(`${s.label} is complete! The rest of the forest is still growing...`, 5000), 2600);
+  };
+
+  // ---- the end of the game: every lamp in the forest is lit ------------------------------------------
+  const showEnding = () => {
+    sfx.solved(); sfx.play('barks');
+    const el = document.createElement('div');
+    el.id = 'ending';
+    el.innerHTML = `<div class="card"><h1>ForestWitness 3</h1><p class="lamps">${'<i></i>'.repeat(5)}</p>
+      <p>All thirty lamps glow. From the mossy clearing to the ridge at sunset, Oscar has sniffed out every secret the forest kept.</p>
+      <p class="small">Thank you for playing.</p><button>Keep exploring</button></div>`;
+    el.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,14,8,0.45);z-index:50;opacity:0;transition:opacity 1.5s';
+    const card = el.querySelector('.card');
+    card.style.cssText = 'max-width:520px;padding:28px 34px;border-radius:14px;background:rgba(32,26,18,0.88);color:#f3e7cf;text-align:center;font:16px/1.5 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,0.5)';
+    card.querySelector('h1').style.cssText = 'margin:0 0 6px;color:#ffd36a;font-size:28px;letter-spacing:0.5px';
+    card.querySelectorAll('.lamps i').forEach((i) => { i.style.cssText = 'display:inline-block;width:16px;height:16px;margin:0 5px;border-radius:50%;background:#ffd36a;box-shadow:0 0 12px #ffc040'; });
+    card.querySelector('.small').style.cssText = 'opacity:0.75;font-size:14px';
+    card.querySelector('button').style.cssText = 'margin-top:10px;padding:8px 20px;border-radius:20px;border:1px solid #ffd36a;background:transparent;color:#ffd36a;font-size:15px;cursor:pointer';
+    card.querySelector('button').onclick = () => { el.style.opacity = '0'; setTimeout(() => el.remove(), 1500); };
+    document.body.appendChild(el);
+    requestAnimationFrame(() => { el.style.opacity = '1'; });
   };
 
   // ---- finding a clue: by sniffing near it, or walking right up to it --------------------------
@@ -141,7 +169,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     if (s.trail) s.trail.enabled = false;
     controller.moveTarget = null; controller.onArrive = null;
     if (s.kind === 'trail') { controller.sniffing = true; sniffTimer = 1.2; sfx.rumble(0.8); }
-    if (s.kind === 'view') sfx.solved();                 // a bright chime as the picture appears
+    if (s.kind === 'view' || s.kind === 'reflect' || s.kind === 'stones') sfx.solved();   // a bright chime as the picture appears
     // Oscar turns to face where the pedestal will rise and barks five times
     faceAt = { target: s.center().clone(), t: 4 };
     sfx.play('barks');
@@ -168,15 +196,27 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
       const nose = oscar.nosePosition();
       if (!s) { hud.hint('Oscar has already found everything hidden here - for now.', 3000); return; }
       const d = s.lead ? Infinity : controller.pos.distanceTo(s.clue.position);
+      if (s.kind === 'stones') { sniffStones(s, nose, d); return; }
+      if (s.kind === 'reflect') {
+        // found only by looking into the pool; the sniff leads to the bank
+        if (POOL.edgeDist(controller.pos.x, controller.pos.z) < 4) {
+          faceAt = { target: s.clue.lookAt.clone(), t: 2 };
+          hud.hint('The scent ends at the still pool. Walk Oscar right up to the water\'s edge...', 6000);
+          return;
+        }
+        scent.emit(nose, s.clue.position.clone().sub(controller.pos).setY(0).normalize(), THREE.MathUtils.clamp(1 - (d - 2) / 33, 0.1, 1));
+        hud.hint(d < 7 ? 'The scent leads down to the water\'s edge.' : d < 15 ? 'The scent is getting stronger.' : 'A faint scent drifts on the spray...', 4000);
+        return;
+      }
       if (s.kind === 'view') {
         // found only by looking from the right spot; the sniff just leads to the sitting stone
         if (d < 1.6) {
           faceAt = { target: s.clue.position.clone().addScaledVector(s.clue.fwd, 10), t: 2 };
-          hud.hint('Oscar sits on the flat stone and stares ahead, very still... look where he is looking.', 6000);
+          hud.hint('Oscar sits on the old stump and stares ahead, very still... look where he is looking.', 6000);
           return;
         }
         scent.emit(nose, s.clue.position.clone().sub(controller.pos).setY(0).normalize(), THREE.MathUtils.clamp(1 - (d - 2) / 33, 0.1, 1));
-        hud.hint(d < 6 ? 'Something about this spot... the scent pools around a flat stone.' : d < 15 ? 'The scent is getting stronger.' : 'A faint scent drifts on the air...', 4000);
+        hud.hint(d < 6 ? 'Something about this spot... the scent pools around an old stump.' : d < 15 ? 'The scent is getting stronger.' : 'A faint scent drifts on the air...', 4000);
         return;
       }
       if (d < 1.8) { discover(s); return; }
@@ -196,6 +236,35 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
       scent.emit(nose, to.normalize(), strength);
       hud.hint(d < 6 ? 'Very close now - the scent is everywhere!' : d < 15 ? 'The scent is getting stronger.' : 'A faint scent drifts on the air...', 4000);
     }, 700);
+  };
+
+  // ---- the journey stones (Sunset Ridge): sniff them in the order Oscar found those things ---------
+  const NAMES = { mushroom: 'mushroom', leaves: 'leaf', bamboo: 'bamboo', paw: 'paw-print' };
+  const sniffStones = (s, nose, d) => {
+    const st = s.clue.stoneNear(controller.pos);
+    if (!st) {
+      scent.emit(nose, s.clue.position.clone().sub(controller.pos).setY(0).normalize(), THREE.MathUtils.clamp(1 - (d - 2) / 33, 0.1, 1));
+      hud.hint(d < 9 ? 'Four old stones stand in a ring, each carved with something Oscar has found. Sniff one.' : d < 20 ? 'The scent leads up toward a ring of old stones.' : 'A faint scent drifts on the evening air...', 5000);
+      return;
+    }
+    faceAt = { target: st.pos.clone(), t: 1.2 };
+    const res = s.clue.touch(st);
+    if (res === 'right') {
+      sfx.play('bark');
+      const left = s.clue.order.length - s.clue.litCount;
+      hud.hint(`The ${NAMES[st.icon]} stone glows warm gold! ${left} still dark.`, 4500);
+    } else if (res === 'done') {
+      setTimeout(() => discover(s), 500);
+    } else if (res === 'lit') {
+      hud.hint(`The ${NAMES[st.icon]} stone is already glowing.`, 3000);
+    } else {
+      sfx.rumble(0.35);
+      hud.hint(`Oscar sneezes - the stones all go dark. Maybe the order matters... the way Oscar came?`, 6000);
+    }
+  };
+  const walkToStone = (s, st, run) => {
+    controller.moveTo(st.front.x, st.front.z, run, () => { controller.heading = Math.atan2(st.pos.x - controller.pos.x, st.pos.z - controller.pos.z); sniff(); });
+    hud.hint('Oscar trots over to the stone...', 2000);
   };
 
   // ---- pedestals: which one is near, walking to one ---------------------------------------------
@@ -263,7 +332,9 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    const targets = [oscar.root, ...risen().map((s) => s.pedestal.group)];
+    const stumps = sites.filter((s) => s.clue.stump).map((s) => s.clue.stump);
+    const stoneMeshes = sites.filter((s) => s.clue.meshes).flatMap((s) => s.clue.meshes);
+    const targets = [oscar.root, ...risen().map((s) => s.pedestal.group), ...stumps, ...stoneMeshes];
     targets.forEach((t) => t.updateMatrixWorld());
     const ground = groundHit(raycaster.ray);
     const h = raycaster.intersectObjects(targets, true)[0];
@@ -271,6 +342,10 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
       let o = h.object;
       while (o && !targets.includes(o)) o = o.parent;
       if (o === oscar.root) return { kind: 'oscar', point: h.point };
+      const st = sites.find((q) => q.clue.stump === o);
+      if (st) return { kind: 'stump', site: st, point: h.point };
+      const ss = sites.find((q) => q.clue.meshes?.includes(o));
+      if (ss) return { kind: 'stone', site: ss, stone: ss.clue.stones.find((q) => q.mesh === o), point: h.point };
       const s = sites.find((q) => q.pedestal.group === o);
       if (s) return { kind: 'pedestal', site: s, point: h.point };
     }
@@ -280,10 +355,34 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   controller.onClick = (e, isDouble) => {
     if (focus) { leaveFocus(); return; }                      // click outside the board: step back
     if (!controller.enabled) return;
+    // clicking right on a reflection you can see in the pool finds it
+    const h = hunting();
+    if (h?.kind === 'reflect' && h.clue.seen(camera)) {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const onPlane = raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -h.clue.waterY), new THREE.Vector3());
+      if (onPlane && onPlane.distanceTo(h.clue.onWater) < 1.6) { discover(h); return; }
+    }
     const hit = pick(e);
     if (!hit) return;
     if (hit.kind === 'oscar') { sniff(); return; }
     if (hit.kind === 'pedestal') { walkToPedestal(hit.site, isDouble); return; }
+    if (hit.kind === 'stone') {
+      if (hit.site.clue.found) { hud.hint('The stones glow quietly in the evening light.', 2500); return; }
+      walkToStone(hit.site, hit.stone, isDouble); return;
+    }
+    if (hit.kind === 'stump') {                                  // Oscar hops up and sits facing the way the stump looks
+      const c = hit.site.clue, p = c.position;
+      controller.moveTo(p.x, p.z, isDouble, () => {
+        if (c.found) return;
+        controller.heading = c.facing;
+        lookAt = { yaw: c.facing + Math.PI, t: 2.5 };            // the camera swings round behind him, onto the view
+        controller.camPitch = 0.2; controller.camDist = 2.9;
+      });
+      marker.position.set(p.x, p.y + 0.48, p.z); markerLife = 1;
+      return;
+    }
     if (streamDistance(hit.point.x, hit.point.z) < STREAM.halfWidth + 0.45) hud.hint('Oscar would rather keep his paws dry.', 2500);
     controller.moveTo(hit.point.x, hit.point.z, isDouble);
     marker.position.set(hit.point.x, hit.point.y + 0.03, hit.point.z);
@@ -296,7 +395,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     lastHover = now;
     const hit = pick(e);
     canvas.style.cursor = hit && hit.kind !== 'ground' ? 'pointer' : 'default';
-    const want = hit?.kind === 'oscar' ? 'Click Oscar to sniff' : hit?.kind === 'pedestal' ? 'Click to study the pedestal' : '';
+    const want = hit?.kind === 'oscar' ? 'Click Oscar to sniff' : hit?.kind === 'pedestal' ? 'Click to study the pedestal' : hit?.kind === 'stump' && !hit.site.clue.found ? 'Click to have Oscar hop up on the stump' : hit?.kind === 'stone' && !hit.site.clue.found ? 'Click to have Oscar sniff this stone' : '';
     if (want) hud.hint(want, 1500);
   };
 
@@ -330,7 +429,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   });
   overlay.querySelector('[data-act="back"]').addEventListener('click', () => leaveFocus());
 
-  let hintTimer = 0, traveling = false;
+  let hintTimer = 0, traveling = false, seenFor = 0;
   const STUDY = 'Click the pedestal (or press E) to study it';
   const api = {
     sfx, sites, board, progress, save,
@@ -347,7 +446,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     resetProgress() { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(`${GAME_KEY}:progress:v1`); location.reload(); },
     update(dt) {
       for (const s of sites) {
-        s.clue.update(dt);
+        s.clue.update(dt, camera, controller.pos);
         s.pedestal.update(dt);
         s.trail?.update(dt);
       }
@@ -385,6 +484,11 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
       if (h && !focus) {
         const d = controller.pos.distanceTo(h.clue.position);
         if (h.kind === 'view') { if (d < 1.4 && !controller.moveTarget && !lookAt && h.clue.aligned(camera)) discover(h); }
+        else if (h.kind === 'reflect') {
+          // Oscar at the water's edge, looking at himself for a moment
+          seenFor = h.clue.showing && !lookAt ? seenFor + dt : 0;
+          if (seenFor > 0.9) discover(h);
+        }
         else if (d < (h.trail ? 1.8 : 1.3)) discover(h);
       }
       if (faceAt) {

@@ -4,8 +4,10 @@ import { solveFast, validate } from '../src/puzzles/engine.js';
 import { STAND1 } from '../src/puzzles/stand1.js';
 import { STAND2 } from '../src/puzzles/stand2.js';
 import { STAND3 } from '../src/puzzles/stand3.js';
+import { STAND4 } from '../src/puzzles/stand4.js';
+import { STAND5 } from '../src/puzzles/stand5.js';
 
-const STANDS = { 'Stand 1': STAND1, 'Stand 2': STAND2, 'Stand 3': STAND3 };
+const STANDS = { 'Stand 1': STAND1, 'Stand 2': STAND2, 'Stand 3': STAND3, 'Stand 4': STAND4, 'Stand 5': STAND5 };
 let failed = false;
 for (const [name, puzzles] of Object.entries(STANDS)) {
   for (const p of puzzles) {

@@ -31,8 +31,23 @@ const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a
 /** The stream winds north-south through the grove; each grove sets its own course and size. */
 const S = G.stream;
 export const streamX = (z) => S.x0 + S.a1 * Math.sin(z * S.f1 + S.p1) + S.a2 * Math.sin(z * S.f2 + S.p2);
-export const STREAM = { halfWidth: S.halfWidth, bank: S.bank, depth: S.depth };
-export const streamDistance = (x, z) => Math.abs(x - streamX(z));
+export const STREAM = { halfWidth: S.halfWidth, bank: S.bank, depth: S.depth, none: !!S.none };
+/** The plunge pool, if this grove has one (Cascade Falls). It sits on the creek's course. */
+export const POOL = G.ground.pool ? { x: streamX(G.ground.pool.z), ...G.ground.pool } : null;
+if (POOL) {
+  // an irregular, natural outline: the radius wanders with the direction (a few gentle lobes and bays)
+  const r = POOL.r, t = POOL.turn || 0;                    // turn: rotates the whole outline (radians)
+  POOL.R = (a) => { a -= t; return r * (1 + 0.17 * Math.sin(2 * a + 0.6) + 0.1 * Math.sin(3 * a + 2.1) + 0.05 * Math.sin(5 * a + 0.4)); };
+  POOL.radiusAt = (x, z) => POOL.R(Math.atan2(z - POOL.z, x - POOL.x));
+  POOL.edgeDist = (x, z) => Math.hypot(x - POOL.x, z - POOL.z) - POOL.radiusAt(x, z);   // < 0 = in the water
+  POOL.point = (a, extra = 0) => ({ x: POOL.x + Math.cos(a) * (POOL.R(a) + extra), z: POOL.z + Math.sin(a) * (POOL.R(a) + extra) });
+}
+/** How far from water: the creek (only below its source, if it has one) or the pool's edge. */
+export const streamDistance = (x, z) => {
+  let d = S.none || (S.zMin !== undefined && z < S.zMin) ? 999 : Math.abs(x - streamX(z));
+  if (POOL) d = Math.min(d, Math.max(0, POOL.edgeDist(x, z) + S.halfWidth));
+  return d;
+};
 
 /** Gentle forest floor, a flat-ish clearing at the centre, a carved stream channel, hills at the edge. */
 export function heightAt(x, z) {
@@ -41,13 +56,15 @@ export function heightAt(x, z) {
   let h = (fbm(x * 0.025 + o, z * 0.025) - 0.5) * G.ground.relief + (fbm(x * 0.11 + 7 + o, z * 0.11) - 0.5) * 0.6;
   h += smooth(50, 90, r) * fbm(x * 0.012 + 3 + o, z * 0.012) * G.ground.hills;   // rising hills beyond the play area
   h *= 0.35 + 0.65 * smooth(6, 16, r);                                // calmer clearing
+  const cl = G.ground.cliff;
+  if (cl) h += cl.height * smooth(cl.z + cl.width / 2, cl.z - cl.width / 2, z) * (0.85 + 0.3 * fbm(x * 0.08 + 5, z * 0.08));   // rock cliff
   const d = streamDistance(x, z);
   const channel = 1 - smooth(STREAM.halfWidth * 0.6, STREAM.bank, d);
   return h - channel * STREAM.depth + (fbm(x * 0.6, z * 0.6, 2) - 0.5) * 0.08;
 }
 
 /** Height of the water surface along the stream (follows the bed, sitting a little above it). */
-export const waterLevelAt = (z) => heightAt(streamX(z), z) + STREAM.depth * 0.55;
+export const waterLevelAt = (z) => (POOL && S.none ? heightAt(POOL.x, POOL.z) : heightAt(streamX(z), z)) + STREAM.depth * 0.55;
 
 // ---------------------------------------------------------------------------
 // Terrain mesh with a blended PBR material (moss litter / needles / mud).

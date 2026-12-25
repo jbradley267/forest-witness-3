@@ -1,9 +1,11 @@
-import { prepare, validate, edgeKey, nodeKey } from './engine.js';
+import { prepare, validate, edgeKey, nodeKey, mirrorNode } from './engine.js';
 import { assetUrl } from '../config.js';
 
 // Colours match the ForestWitness2 pedestal panels.
-const PALETTE = { blue: '#4a7fb5', yellow: '#e2b33c', green: '#1f4d2a', white: '#f4f2ea' };
+// 'yellow' is drawn a warm orange: it stands out much better on the pale green board
+const PALETTE = { blue: '#4a7fb5', yellow: '#e67e22', green: '#1f4d2a', white: '#f4f2ea' };
 const INK = '#16200f', PANEL = '#b8cdb0', FRAME = '#6b4a1f', PATH = '#fbf1cf', FAIL = '#d6503c', DOT = '#ecc95a';
+const TWIN = '#8fd3e8';   // symmetry: the mirrored twin line (pale blue, like The Witness)
 
 const oscarFace = new Image();
 oscarFace.src = assetUrl('fw2/textures/oscar_face.png');
@@ -58,6 +60,8 @@ function drawShape(g, cx, cy, cell, c) {
   for (const [bx, by] of c.blocks) {
     const x = (bx - (minX + maxX) / 2) * u, y = (by - (minY + maxY) / 2) * u;
     g.fillRect(x - u / 2 + gap / 2, y - u / 2 + gap / 2, u - gap, u - gap);
+    g.strokeStyle = 'rgba(60, 30, 5, 0.45)'; g.lineWidth = Math.max(1, u * 0.06);   // a crisp darker edge
+    g.strokeRect(x - u / 2 + gap / 2, y - u / 2 + gap / 2, u - gap, u - gap);
   }
   g.restore();
 }
@@ -91,14 +95,20 @@ export function drawBoard(g, size, p, state = {}) {
   // exit stub
   const [ex, ey, dir] = p.exit, d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
   g.beginPath(); g.moveTo(X(ex), Y(ey)); g.lineTo(X(ex) + d[0] * cell * 0.32, Y(ey) + d[1] * cell * 0.32); g.stroke();
+  if (p.symmetry) {   // the twin's exit stub, mirrored
+    const [mx, my] = mirrorNode(p, [ex, ey]);
+    g.beginPath(); g.moveTo(X(mx), Y(my)); g.lineTo(X(mx) + d[0] * cell * 0.32, Y(my) + d[1] * cell * 0.32); g.stroke();
+  }
 
   const errorSet = new Set((state.errors || []).map((e) => (e.at && typeof e.at === 'object' ? `${e.at.x},${e.at.y}` : e.at)));
   const blinkOff = state.status === 'fail' && state.blink;
 
   // cell elements
+  const erasedSet = new Set(state.status === 'solved' ? (state.erased || []).map((c) => `${c.x},${c.y}`) : []);
   for (const c of p.cells) {
     const cx = X(c.x + 0.5), cy = Y(c.y + 0.5);
     if (blinkOff && errorSet.has(`${c.x},${c.y}`)) continue;
+    g.globalAlpha = erasedSet.has(`${c.x},${c.y}`) ? 0.25 : 1;     // once solved, cancelled pairs fade out
     g.fillStyle = PALETTE[c.color] || c.color;
     g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = cell * 0.025;
     if (c.type === 'square') {
@@ -114,8 +124,16 @@ export function drawBoard(g, size, p, state = {}) {
         const tx = cx + (k - (n - 1) / 2) * (tw + gap);
         g.beginPath(); g.moveTo(tx, cy - th / 2); g.lineTo(tx + tw / 2, cy + th / 2); g.lineTo(tx - tw / 2, cy + th / 2); g.closePath(); g.fill();
       }
+    } else if (c.type === 'eraser') {
+      // The Witness's eraser: a white Y with three equal arms
+      const r = cell * 0.17;
+      g.strokeStyle = '#f4f1e6'; g.lineWidth = cell * 0.07; g.lineCap = 'round';
+      g.beginPath();
+      for (const a of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) { g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+      g.stroke(); g.lineCap = 'butt';
     } else { star(g, cx, cy, cell * 0.19); g.fill(); g.stroke(); }
   }
+  g.globalAlpha = 1;
 
   // the traced path
   const path = state.path || [];
@@ -127,6 +145,15 @@ export function drawBoard(g, size, p, state = {}) {
     path.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
     if (state.status === 'solved') g.lineTo(X(ex) + d[0] * cell * 0.32, Y(ey) + d[1] * cell * 0.32);
     g.stroke();
+    if (p.symmetry) {   // the twin line follows yours in the mirror
+      const keep = g.strokeStyle;
+      g.strokeStyle = state.status === 'fail' ? FAIL : TWIN;
+      g.beginPath();
+      path.forEach((q, i) => { const [x, y] = mirrorNode(p, q); if (i) g.lineTo(X(x), Y(y)); else g.moveTo(X(x), Y(y)); });
+      if (state.status === 'solved') { const [mx, my] = mirrorNode(p, [ex, ey]); g.lineTo(X(mx) + d[0] * cell * 0.32, Y(my) + d[1] * cell * 0.32); }
+      g.stroke();
+      g.strokeStyle = keep;
+    }
     g.shadowBlur = 0;
   }
 
@@ -138,12 +165,19 @@ export function drawBoard(g, size, p, state = {}) {
     if (kind === 'n') { px = X(x); py = Y(y); }
     else if (kind === 'h') { px = X(x + 0.5); py = Y(y); }
     else { px = X(x); py = Y(y + 0.5); }
-    g.fillStyle = DOT; g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = cell * 0.02;
-    g.beginPath();
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.lineTo(px + Math.cos(a) * line * 0.58, py + Math.sin(a) * line * 0.58); }
-    g.closePath(); g.fill(); g.stroke();
+    // a bright gold hexagon with a dark outline, and a thin pale rim outside it so it stands out on the black line
+    const hex = (r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r); } g.closePath(); };
+    const r = line * 0.66;
+    hex(r); g.strokeStyle = 'rgba(244, 238, 214, 0.9)'; g.lineWidth = cell * 0.05; g.stroke();
+    hex(r); g.fillStyle = '#ffcf3f'; g.fill(); g.strokeStyle = '#1b1306'; g.lineWidth = cell * 0.03; g.stroke();
   }
 
+  // symmetry: the twin's start, a plain pale-blue circle (you always start from Oscar)
+  if (p.symmetry) {
+    const [tx, ty] = mirrorNode(p, p.start);
+    g.fillStyle = path.length ? TWIN : '#d8eef4';
+    g.beginPath(); g.arc(X(tx), Y(ty), line * 1.15, 0, Math.PI * 2); g.fill();
+  }
   // start: Oscar's face (ForestWitness2 icon) in a ring
   const sx = X(p.start[0]), sy = Y(p.start[1]), sr = line * 1.15;
   g.fillStyle = path.length ? PATH : '#e9e1c8';
@@ -216,6 +250,14 @@ export class PuzzleBoard {
       if (step[0] < 0 || step[1] < 0 || step[0] > this.p.w || step[1] > this.p.h) break;
       if (this.p._broken.has(edgeKey([hx, hy], step))) break;
       if (path.some((q) => q[0] === step[0] && q[1] === step[1])) break;
+      if (this.p.symmetry) {
+        // the twin moves too: it may not hit either line, cross the middle onto itself, or use a broken edge
+        const [mx, my] = mirrorNode(this.p, step), [mhx, mhy] = mirrorNode(this.p, [hx, hy]);
+        if (mx === step[0] && my === step[1]) break;
+        if (path.some((q) => q[0] === mx && q[1] === my)) break;
+        if (path.some((q) => { const [a, b] = mirrorNode(this.p, q); return a === step[0] && b === step[1]; })) break;
+        if (this.p._broken.has(edgeKey([mhx, mhy], [mx, my]))) break;
+      }
       path.push(step);
     }
     this.draw();
@@ -224,7 +266,7 @@ export class PuzzleBoard {
   finish() {
     const res = validate(this.p, this.state.path);
     if (res.ok) {
-      this.state.status = 'solved';
+      this.state.status = 'solved'; this.state.erased = res.erased || [];
       this.draw();
       this.handlers.onSolved?.();
     } else {
