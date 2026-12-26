@@ -136,7 +136,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     } else if (G.id === 5) {
       setTimeout(() => {
         if (totalSolved() >= TOTAL) finale.start();                // Oscar's victory run, then the closing card
-        else hud.toast(`${s.label} is complete! ${totalSolved()}/${TOTAL} - some lamps in the other groves are still dark.`, 6000);
+        else hud.toast(`${s.label} is complete! ${totalSolved()}/${TOTAL} lamps lit - solve every stand to see the ending.`, 7000);
       }, 2600);
     } else setTimeout(() => hud.toast(`${s.label} is complete! The rest of the forest is still growing...`, 5000), 2600);
   };
@@ -446,7 +446,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     get focus() { return !!focus; },
     get current() { return current; },
     onChange: null,
-    sniff, enterFocus, leaveFocus, showPuzzle, discover, unlocked, complete, gates, lead,
+    sniff, enterFocus, leaveFocus, showPuzzle, discover, unlocked, complete, gates, lead, finale,
     /** playtest: show stand `i` (0-based) on the board without walking there */
     setSite(i) { showPuzzle(firstOpen(sites[i]), sites[i]); },
     resetProgress() { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(`${GAME_KEY}:progress:v1`); location.reload(); },

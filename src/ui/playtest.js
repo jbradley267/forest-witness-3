@@ -53,6 +53,7 @@ export function createPlaytest({ game, controller, hud }) {
     },
     // solve every remaining puzzle on this stand: all but the last are marked solved at once, the
     // last is traced for real, so the stand-complete moment (and whatever it wakes) plays as normal
+    finale: () => { if (game.focus) game.leaveFocus(); game.finale.start(); setOpen(false); },
     stand: () => {
       ensureRisen();
       const site = game.site, solved = game.progress[site.key].solved;
@@ -109,6 +110,7 @@ export function createPlaytest({ game, controller, hud }) {
         <button data-a="stand" class="wide">Solve Stand</button>
         <button data-a="clue">Go to Clue</button><button data-a="pedestal">Go to Pedestal</button>
         <button data-a="reveal">Reveal Clue</button><button data-a="reset" class="warn">Reset Stand</button>
+        ${game.finale ? '<button data-a="finale" class="wide" title="Play the ending (needs no puzzles solved; changes no progress)">Play Finale</button>' : ''}
       </div>`;
   }
 
