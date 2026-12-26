@@ -14,7 +14,7 @@ import { createPipeline, grading } from './render/pipeline.js';
 import { WalkCam } from './player/walkCam.js';
 import { Inspector } from './ui/inspector.js';
 import { Ambience } from './audio.js';
-import { chooseQuality, AutoQuality } from './quality.js';
+import { chooseQuality, AutoQuality, resetAutoLearning } from './quality.js';
 import { createOscar } from './oscar/oscarModel.js';
 import { OscarController } from './oscar/oscarController.js';
 import { createGame } from './game/game.js';
@@ -171,7 +171,7 @@ async function start() {
     actionGroups: {
       Quality: Object.fromEntries(['auto', ...Object.keys(QUALITY)].map((k) => [k, {
         label: (k === 'auto' ? 'Auto' : QUALITY[k].label) + ((k === 'auto' ? choice.auto : !choice.auto && k === qName) ? ' ✓' : ''),
-        run: () => { localStorage.setItem('fw3:quality', k); localStorage.removeItem('fw3:autoSteps'); location.reload(); },
+        run: () => { localStorage.setItem('fw3:quality', k); localStorage.removeItem('fw3:autoSteps'); if (k === 'auto') resetAutoLearning(); location.reload(); },
       }])),
       Progress: {
         reset: { label: 'Reset progress', confirm: true, run: () => game.resetProgress() },
@@ -197,7 +197,12 @@ async function start() {
     { label: 'fewer grass tufts', run: () => grass.forEach((m) => { m.count = Math.floor(m.count * 0.5); }) },
     { label: 'fewer ferns', run: () => ferns.forEach((m) => { m.count = Math.floor(m.count * 0.6); }) },
     { label: 'lowest resolution', run: () => renderer.setPixelRatio(basePixelRatio * 0.7) },
-  ], { onStep: (what) => toast(`Graphics adjusted for smoother play (${what})`) }) : null;
+  ], {
+    level: qName,
+    onStep: (what) => toast(`Graphics adjusted for smoother play (${what})`),
+    onRaise: (to) => toast(`Your computer has room to spare - graphics go up to ${QUALITY[to].label} from the next grove`),
+    onRevert: (to) => toast(`Graphics go back to ${QUALITY[to].label} from the next grove, for smoother play`),
+  }) : null;
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -222,7 +227,7 @@ async function start() {
     lodTimer += dt;
     if (lodTimer > 0.25) { lodTimer = 0; trees.updateLod(camera.position); }
     post.render();
-    inspector.update(dt, { renderer: backend, quality: `${QUALITY[qName].label}${params.get('opt') ? ` [${params.get('opt')}]` : ''}${choice.auto ? ` (auto, ${auto?.done ?? 0} steps down)` : ''}`, gpu: choice.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 48), textures: texSet, calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles });
+    inspector.update(dt, { renderer: backend, quality: `${QUALITY[qName].label}${params.get('opt') ? ` [${params.get('opt')}]` : ''}${choice.auto ? ` (auto, ${auto?.done ?? 0} steps down${auto?.pending ? `, ${QUALITY[auto.pending].label} next grove` : ''})` : ''}`, gpu: choice.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 48), textures: texSet, calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles });
   }
   loadingEl.classList.add('done');
   renderer.setAnimationLoop(frame);
