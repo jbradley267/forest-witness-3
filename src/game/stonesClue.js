@@ -1,12 +1,12 @@
 // Stand 5's clue: four old standing stones in a ring on Sunset Ridge, each carved with something Oscar
-// found on his journey - mushrooms, a heap of leaves, a bamboo stalk, a paw over water. Sniff them in the order
+// found on his journey - mushrooms, a heap of leaves, a bamboo stalk, his reflection in the pool. Sniff them in the order
 // he found those things and each one glows; a wrong stone and they all go dark. All four lit: the last
 // pedestal rises in the middle of the ring.
 import * as THREE from 'three/webgpu';
 import { heightAt, mulberry32 } from '../world/terrain.js';
 import { assetUrl } from '../config.js';
 
-const ORDER = ['mushroom', 'leaves', 'bamboo', 'paw'];               // the journey: groves 1, 2, 3, 4
+const ORDER = ['mushroom', 'leaves', 'bamboo', 'reflection'];               // the journey: groves 1, 2, 3, 4
 
 
 /** White line carving of one icon on a transparent canvas. */
@@ -35,12 +35,23 @@ function carving(icon) {
     }
     g.beginPath(); g.moveTo(26, -40); g.quadraticCurveTo(60, -60, 86, -44); g.moveTo(-34, -10); g.quadraticCurveTo(-70, -30, -92, -12); g.stroke();
   } else {
-    // a paw above three wavy water lines
-    g.beginPath(); g.ellipse(0, -14, 30, 26, 0, 0, Math.PI * 2); g.fill();
-    for (const [x, y] of [[-40, -56], [-14, -76], [14, -76], [40, -56]]) { g.beginPath(); g.ellipse(x, y, 11, 14, 0, 0, Math.PI * 2); g.fill(); }
-    for (let k = 0; k < 3; k++) {
-      const y = 36 + k * 24; g.beginPath(); g.moveTo(-84, y);
-      for (let x = -84; x <= 84; x += 28) g.quadraticCurveTo(x + 7, y - 9, x + 14, y), g.quadraticCurveTo(x + 21, y + 9, x + 28, y);
+    // Oscar's reflection: his head above the waterline, and the same head upside down below it,
+    // broken by ripples
+    const head = (sy) => {
+      g.save(); g.scale(1, sy);
+      g.beginPath(); g.arc(0, -50, 34, 0, Math.PI * 2); g.stroke();                                  // head
+      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(sx * 36, -30, 12, 34, sx * 0.12, 0, Math.PI * 2); g.fill(); }   // long floppy ears
+      g.beginPath(); g.arc(-12, -56, 5, 0, Math.PI * 2); g.arc(12, -56, 5, 0, Math.PI * 2); g.fill();   // eyes
+      g.beginPath(); g.ellipse(0, -38, 8, 6, 0, 0, Math.PI * 2); g.fill();                            // nose
+      g.restore();
+    };
+    head(1);
+    g.beginPath(); g.moveTo(-96, 0); g.lineTo(96, 0); g.stroke();                                       // the waterline
+    g.save(); g.globalAlpha = 0.55; head(-1); g.restore();                                            // reflection
+    g.lineWidth = 7;
+    for (const [x0, y] of [[-98, 22], [56, 40], [-90, 70]]) {          // a few ripples beside it, clear of the reflection
+      g.beginPath(); g.moveTo(x0, y);
+      for (let x = x0; x < x0 + 42; x += 28) g.quadraticCurveTo(x + 7, y - 7, x + 14, y), g.quadraticCurveTo(x + 21, y + 7, x + 28, y);
       g.stroke();
     }
   }
@@ -87,7 +98,7 @@ export function createStonesClue(scene, { x, z, r }, tex = null, seed = 5) {
   scene.add(group);
   const center = new THREE.Vector3(x, heightAt(x, z), z);
   // around the ring, but not in journey order - that is the puzzle
-  const layout = [['leaves', 0.85], ['paw', 2.35], ['mushroom', 3.9], ['bamboo', 5.45]];   // open to the south, where the pedestal faces
+  const layout = [['leaves', 0.85], ['reflection', 2.35], ['mushroom', 3.9], ['bamboo', 5.45]];   // open to the south, where the pedestal faces
   const stones = layout.map(([icon, a]) => {
     const sx = x + Math.sin(a) * r, sz = z + Math.cos(a) * r, sy = heightAt(sx, sz);
     const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92 });

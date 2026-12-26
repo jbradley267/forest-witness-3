@@ -84,7 +84,7 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
   }
 
   if (G.id === 3) {
-    // Stand 3: from an old stump, the buds on a scattered stand of bamboo line up into a paw print.
+    // Stand 3: sitting on a small old stump, looking through a scattered stand of bamboo.
     const clue = createViewClue(scene, { x: 4, z: 9 }, Math.PI - 0.35, 13, assets.tex);
     platforms.push(clue.platform);
     // the pedestal rises just beside the bamboo (not in the middle of it), facing the stump
@@ -94,8 +94,8 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
       key: 's3', label: 'Stand 3', grove: G.name, puzzles: STAND3, kind: 'view',
       clue,
       pedestal: createPedestal(scene, { x: p3.x, z: p3.z, facing: Math.atan2(4 - p3.x, 9 - p3.z), woodTex: assets.pedestalWood, lamps: STAND3.length }),
-      foundText: "Oscar sits very still on the stump... the bamboo buds line up into a paw print - his own!",
-      riseText: 'The paw print glows, and the ground beneath it heaves...',
+      foundText: "Oscar sits very still on the old stump, gazing through the bamboo... he's found the spot!",
+      riseText: 'The bamboo rustles, and the ground beside it heaves...',
     });
   }
 
@@ -122,7 +122,7 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
       key: 's5', label: 'Stand 5', grove: G.name, puzzles: STAND5, kind: 'stones',
       clue,
       pedestal: createPedestal(scene, { x: c.x, z: c.z, facing: 0, woodTex: assets.pedestalWood, lamps: STAND5.length }),   // faces the way you came in
-      foundText: 'All four stones blaze gold - mushrooms, leaves, bamboo and paw: the whole journey!',
+      foundText: 'All four stones blaze gold - mushrooms, leaves, bamboo and reflection: the whole journey!',
       riseText: 'The ground in the middle of the ring rumbles...',
     });
   }

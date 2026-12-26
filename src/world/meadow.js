@@ -204,9 +204,9 @@ export function sunsetSky({ top, mid, horizon }, sunDir) {
   // a few long thin clouds lit pink from below
   const rr = mulberry32(5);
   for (let i = 0; i < 14; i++) {
-    const x = rr() * W, y = H * (0.22 + rr() * 0.2), w = 120 + rr() * 260;
+    const x = rr() * W, y = H * (0.37 + rr() * 0.09), w = 50 + rr() * 110;           // low, thin streaks near the horizon
     g.fillStyle = `rgba(${235 + rr() * 20},${160 + rr() * 40},${150 + rr() * 30},${0.25 + rr() * 0.3})`;
-    g.beginPath(); g.ellipse(x, y, w, 5 + rr() * 6, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x, y, w, 2 + rr() * 3, 0, 0, Math.PI * 2); g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.mapping = THREE.EquirectangularReflectionMapping;

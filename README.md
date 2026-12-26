@@ -19,8 +19,8 @@ Finishing a grove's stand opens the standing-stone gate to the next grove; paw p
 - New rule - erasers: a white Y cancels exactly one mistake in its region, and must have one to cancel.
   Once solved, the Y and what it cancelled fade out. 1-2 teach it, 3-4 add triangles and shapes,
   5-6 are 6x6 boards mixing everything (the last with the mirrored twin line).
-- New clue - the journey stones: four standing stones carved with a mushroom, leaves, bamboo and a paw
-  over water. Sniff them (or click one) in the order Oscar found those things; a wrong one darkens them
+- New clue - the journey stones: four standing stones carved with a mushroom, leaves, bamboo and
+  Oscar's reflection. Sniff them (or click one) in the order Oscar found those things; a wrong one darkens them
   all. All four lit: the last pedestal rises inside the ring.
 - Solving all 30 puzzles shows the closing card.
 
@@ -32,8 +32,9 @@ Finishing a grove's stand opens the standing-stone gate to the next grove; paw p
 
 ## Stand 3 (Maple Hollow)
 - New rule - triangles: the line must run along exactly that many sides of the cell (1, 2 or 3).
-- New clue - a picture seen from one spot: pale puffballs on scattered dead snags line up into a paw print
-  only from the flat sitting stone, looking the way Oscar looks. Sniffing leads to the stone.
+- New clue - a view from one spot: Oscar sits on a small old stump (stump_top.png) looking through a
+  scattered stand of bamboo (bamboo_stock.png). Click the stump and he hops up; the camera swings
+  behind him onto the view. Sniffing leads to the stump.
 - The designer rules out rival answers directly and the solver cuts off dead ends early, so 6x6 boards
   design in seconds to minutes: `node scripts/gen-puzzles.mjs 3 [index ...]`.
 

@@ -16,7 +16,8 @@ export function createPedestal(scene, { x, z, facing = 0, woodTex, lamps = 6 }) 
   scene.add(group);
 
   const wood = new THREE.MeshStandardNodeMaterial({ roughness: 0.7 });
-  if (woodTex) wood.colorNode = texture(woodTex, uv().mul(vec2(1, 1.4))).rgb.mul(0.9);
+  // the picture once per face (it isn't seamless, so repeating it showed a join across the cabinet)
+  if (woodTex) wood.colorNode = texture(woodTex, uv()).rgb.mul(0.9);
   else wood.color.set(0x5a3a22);
   const darkWood = new THREE.MeshStandardNodeMaterial({ roughness: 0.75 });
   darkWood.colorNode = woodTex ? texture(woodTex, uv()).rgb.mul(0.55) : vec3(0.2, 0.12, 0.07);

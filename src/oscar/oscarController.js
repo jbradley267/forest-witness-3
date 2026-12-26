@@ -141,7 +141,8 @@ export class OscarController {
       if (this.moveTarget && Math.sign(this.moveTarget.x - streamX(this.moveTarget.z)) !== side) { this.moveTarget = null; this.onArrive = null; }
     } else this.side = Math.sign(off);
     const rr = Math.hypot(this.pos.x, this.pos.z);
-    if (rr > WORLD.playRadius) { this.pos.x *= WORLD.playRadius / rr; this.pos.z *= WORLD.playRadius / rr; }
+    // (free: the finale run, out over the horizon)
+    if (rr > WORLD.playRadius && !this.free) { this.pos.x *= WORLD.playRadius / rr; this.pos.z *= WORLD.playRadius / rr; }
     this.pos.y = heightAt(this.pos.x, this.pos.z);
     for (const pl of this.platforms || []) if (Math.hypot(this.pos.x - pl.x, this.pos.z - pl.z) < pl.r) this.pos.y = Math.max(this.pos.y, pl.y);   // e.g. standing on a stump
     pushPos.value.copy(this.pos);

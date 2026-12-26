@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { createScent } from './scent.js';
 import { Sfx } from './sfx.js';
+import { createFinale } from './finale.js';
 import { createSites, loadProgress, inFrontOf, SAVE_KEY, STANDS, REQUIRES } from './sites.js';
 import { createScentTrail, trailPoints } from './trail.js';
 import { G, travelTo } from '../world/groves.js';
@@ -134,15 +135,15 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
       }, 2600);
     } else if (G.id === 5) {
       setTimeout(() => {
-        if (totalSolved() >= TOTAL) showEnding();
+        if (totalSolved() >= TOTAL) finale.start();                // Oscar's victory run, then the closing card
         else hud.toast(`${s.label} is complete! ${totalSolved()}/${TOTAL} - some lamps in the other groves are still dark.`, 6000);
       }, 2600);
     } else setTimeout(() => hud.toast(`${s.label} is complete! The rest of the forest is still growing...`, 5000), 2600);
   };
 
   // ---- the end of the game: every lamp in the forest is lit ------------------------------------------
-  const showEnding = () => {
-    sfx.solved(); sfx.play('barks');
+  const showEnding = (onClose) => {
+    sfx.solved();
     const el = document.createElement('div');
     el.id = 'ending';
     el.innerHTML = `<div class="card"><h1>ForestWitness 3</h1><p class="lamps">${'<i></i>'.repeat(5)}</p>
@@ -155,10 +156,14 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     card.querySelectorAll('.lamps i').forEach((i) => { i.style.cssText = 'display:inline-block;width:16px;height:16px;margin:0 5px;border-radius:50%;background:#ffd36a;box-shadow:0 0 12px #ffc040'; });
     card.querySelector('.small').style.cssText = 'opacity:0.75;font-size:14px';
     card.querySelector('button').style.cssText = 'margin-top:10px;padding:8px 20px;border-radius:20px;border:1px solid #ffd36a;background:transparent;color:#ffd36a;font-size:15px;cursor:pointer';
-    card.querySelector('button').onclick = () => { el.style.opacity = '0'; setTimeout(() => el.remove(), 1500); };
+    card.querySelector('button').onclick = () => { el.style.opacity = '0'; setTimeout(() => el.remove(), 1500); onClose?.(); };
     document.body.appendChild(el);
     requestAnimationFrame(() => { el.style.opacity = '1'; });
   };
+
+  // the finale (Sunset Ridge): the earlier stands rise in a row and Oscar runs off into the sunset
+  const finale = G.id === 5 ? createFinale({ scene, camera, controller, sfx, assets, site: sites[0], treeSpots, onDone: () => showEnding(() => finale.finish()) }) : null;
+  if (finale && totalSolved() >= TOTAL) finale.showRow();         // coming back after the end: the row is still there
 
   // ---- finding a clue: by sniffing near it, or walking right up to it --------------------------
   let lookAt = null;                                   // camera swing toward the rising pedestal
@@ -239,7 +244,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   };
 
   // ---- the journey stones (Sunset Ridge): sniff them in the order Oscar found those things ---------
-  const NAMES = { mushroom: 'mushroom', leaves: 'leaf', bamboo: 'bamboo', paw: 'paw-print' };
+  const NAMES = { mushroom: 'mushroom', leaves: 'leaf', bamboo: 'bamboo', reflection: 'reflection' };
   const sniffStones = (s, nose, d) => {
     const st = s.clue.stoneNear(controller.pos);
     if (!st) {
@@ -353,6 +358,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   };
 
   controller.onClick = (e, isDouble) => {
+    if (finale?.active) return;                                   // watching the finale
     if (focus) { leaveFocus(); return; }                      // click outside the board: step back
     if (!controller.enabled) return;
     // clicking right on a reflection you can see in the pool finds it
@@ -468,6 +474,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
           controller.colliders.push(s.collider);
         }
       }
+      finale?.update(dt);
       if (party) {
         // a happy spin and two hops; the lamps chase round twice
         party.t += dt;
@@ -489,6 +496,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
           seenFor = h.clue.showing && !lookAt ? seenFor + dt : 0;
           if (seenFor > 0.9) discover(h);
         }
+        else if (h.kind === 'stones') { /* only by sniffing the four stones in order */ }
         else if (d < (h.trail ? 1.8 : 1.3)) discover(h);
       }
       if (faceAt) {
