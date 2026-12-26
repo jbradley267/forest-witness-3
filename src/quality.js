@@ -46,8 +46,9 @@ export function chooseQuality(params) {
  * - Room to spare (frames under ~18 ms, above ~55 fps, for about 12 s with nothing turned down): it
  *   raises the preset one level (Lite -> Medium -> High). Presets are built as a grove loads, so the
  *   new level starts at the next grove or the next visit.
- * - If a raised level turns out too slow, Auto goes back down and never tries that level again on
- *   this computer. Once a raised level has run smoothly for a minute, it is kept.
+ * - If a raised level is slow, Auto first uses two of the usual savings (e.g. ambient occlusion,
+ *   shadows). Only if it's still slow after those does it go back down - and then it never tries that
+ *   level again on this computer. Once a raised level has run smoothly for a minute, it is kept.
  * What it learns is remembered, so each visit starts where things worked.
  */
 export class AutoQuality {
@@ -100,7 +101,8 @@ export class AutoQuality {
     const avg = this.samples.reduce((a, b) => a + b, 0) / this.samples.length;
     this.samples = [];
     if (avg > 30) {
-      if (get(K.from) && !this.pending) this.revert();          // a raised level that's too much: go back down
+      // a raised level gets two of the usual savings first; only if it's still slow after those does it go back down
+      if (get(K.from) && !this.pending && this.done >= 2) this.revert();
       this.fast = 0;
       if (this.done < this.steps.length) { this.apply(); this.settleUntil = this.t + 2; }
       else this.finished = true;
