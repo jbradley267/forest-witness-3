@@ -66,7 +66,7 @@ export const GROVES = {
     spawn: { x: 0, z: 33, heading: Math.PI },
     gates: [{ to: 3, x: 0, z: 39, facing: Math.PI, label: 'Maple Hollow' }, { to: 5, x: -38, z: -4, facing: Math.PI / 2, label: 'Sunset Ridge' }],
     lead: [{ x: 4, z: -11 }, { x: -6, z: -8 }, { x: -17, z: -3 }, { x: -28, z: -6 }, { x: -35.4, z: -4 }],
-    keepClear: [{ x: 4, z: -18.6, r: 4 }, { x: 1.5, z: -14, r: 3 }],   // the bank where the pool shows its secret, and the pedestal
+    keepClear: [{ x: 4, z: -18.6, r: 4 }, { x: 1.5, z: -14, r: 3 }, { x: 12, z: -18.6, r: 4 }],   // the bank where the pool shows its secret, the pedestal, and the decoy bank (its own rock is placed by the clue)
   },
   5: {
     id: 5, name: 'Sunset Ridge',
@@ -113,7 +113,7 @@ export function travelTo(to, arriveAtGateFrom = G.id) {
     el.querySelector('p').textContent = `Following the scent to ${GROVES[to].name}…`;
     el.classList.remove('done'); el.style.display = ''; el.style.opacity = '1';
   }
-  setTimeout(() => location.replace(url.toString()), 400);
+  setTimeout(() => location.replace(url.toString()), 250);
 }
 
 /** Points every few metres along a route, so rocks and logs are kept off it (trees step aside by themselves). */

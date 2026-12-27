@@ -167,6 +167,15 @@ export class OscarController {
 
   /** Trot (or run) to a spot; `then` runs on arrival. */
   moveTo(x, z, run = false, then = null) {
+    // a spot inside something solid (a rock, the leaf heap): stop at its edge on Oscar's side instead
+    for (let pass = 0; pass < 2; pass++) for (const c of this.colliders) {
+      const min = c.r + 0.22 + 0.08, d = Math.hypot(x - c.x, z - c.z);
+      if (!c.r || d >= min) continue;
+      let ux = this.pos.x - c.x, uz = this.pos.z - c.z, ul = Math.hypot(ux, uz);
+      if (d > 0.15) { ux = x - c.x; uz = z - c.z; ul = d; }          // keep the side that was clicked
+      if (ul < 1e-4) { ux = 1; uz = 0; ul = 1; }
+      x = c.x + ux / ul * min; z = c.z + uz / ul * min;
+    }
     this.moveTarget = new THREE.Vector3(x, 0, z);
     this.runToTarget = run;
     this.onArrive = then;

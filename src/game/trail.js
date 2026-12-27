@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { texture, uniform, vec3, float, smoothstep, positionWorld, vec2 } from 'three/tsl';
+import { texture, uniform, vec3, float, smoothstep, positionWorld, vec2, mix } from 'three/tsl';
 import { heightAt, streamDistance, mulberry32 } from '../world/terrain.js';
 import { pushPos } from '../world/wind.js';
 
@@ -46,9 +46,11 @@ export function trailPoints(waypoints, treeSpots, spacing = 0.62, seed = 9) {
 
 export function createScentTrail(scene, points) {
   // The prints only glow for a few seconds after a sniff, and only within about 13 m of Oscar.
-  const reveal = uniform(0);
+  // (A steady trail - the prints on to the next grove - stays lit and shows much further ahead.)
+  const reveal = uniform(0), steadyU = uniform(0);
   const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const near = smoothstep(float(13), float(4), positionWorld.xz.sub(vec2(pushPos.x, pushPos.z)).length());
+  const dist = positionWorld.xz.sub(vec2(pushPos.x, pushPos.z)).length();
+  const near = mix(smoothstep(float(13), float(4), dist), smoothstep(float(45), float(20), dist), steadyU);
   mat.colorNode = vec3(1.0, 0.84, 0.5).mul(1.4);
   mat.opacityNode = texture(pawTexture()).a.mul(reveal).mul(near);
   const geo = new THREE.PlaneGeometry(0.28, 0.28).rotateX(-Math.PI / 2);
@@ -74,6 +76,8 @@ export function createScentTrail(scene, points) {
     get enabled() { return enabled; },
     /** show the prints for a while (called on each sniff) */
     show(seconds = 7) { if (enabled) left = seconds; },
+    set steady(v) { steadyU.value = v ? 1 : 0; },
+    get steady() { return steadyU.value > 0.5; },
     /** nearest print to `pos` and the one a few steps further along (to point the wisps) */
     nearest(pos) {
       let best = 0, bd = Infinity;
@@ -81,7 +85,7 @@ export function createScentTrail(scene, points) {
       return { index: best, distance: bd, ahead: points[Math.min(best + 6, points.length - 1)] };
     },
     update(dt) {
-      left = Math.max(0, left - dt);
+      left = steadyU.value > 0.5 && enabled ? Math.max(left, 2) : Math.max(0, left - dt);   // a steady trail never fades
       const target = left > 0 ? Math.min(1, left / 1.5) : 0;      // fade out over the last 1.5 s
       reveal.value += (target - reveal.value) * Math.min(1, dt * (target > reveal.value ? 3 : 2));
     },

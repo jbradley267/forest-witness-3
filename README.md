@@ -20,21 +20,26 @@ Finishing a grove's stand opens the standing-stone gate to the next grove; paw p
   Once solved, the Y and what it cancelled fade out. 1-2 teach it, 3-4 add triangles and shapes,
   5-6 are 6x6 boards mixing everything (the last with the mirrored twin line).
 - New clue - the journey stones: four standing stones carved with a mushroom, leaves, bamboo and
-  Oscar's reflection. Sniff them (or click one) in the order Oscar found those things; a wrong one darkens them
-  all. All four lit: the last pedestal rises inside the ring.
-- Solving all 30 puzzles shows the closing card.
+  Oscar's reflection, plus a fifth carved with a fish he never found. Sniff the four (or click one) in
+  the order Oscar found those things - each glows faintly - then back the other way, each blazing up to
+  full. A wrong one, or the fish, darkens them all. Both ways done: the last pedestal rises.
+- Solving all 30 puzzles plays the finale (Oscar runs past all five stands into the sunset), then
+  the closing card. Tools has Play Finale for testing.
 
 ## Stand 4 (Cascade Falls)
 - New rule - symmetry: a pale-blue twin line mirrors yours left-to-right, from the second start to the
   second exit. The lines may never meet, and every rule counts both lines.
-- New clue - a reflection: walk Oscar to the edge of the still pool, anywhere round it, and his own
-  reflection appears on the water in front of him (oscar_reflection.png). Sniffing leads to the pool.
+- New clue - frogs and a reflection: near the pool Oscar sniffs and hears frogs (audio/frogs_croaking.wav),
+  loudest along two 36-degree stretches of the south bank that mirror each other. At the true one
+  (south-west), a stone and pebbles on the far bank make a paw with their reflection, and two seconds
+  of Oscar's reflection (oscar_reflection.png) there raises the pedestal; at the other the water is
+  too broken.
 
 ## Stand 3 (Maple Hollow)
 - New rule - triangles: the line must run along exactly that many sides of the cell (1, 2 or 3).
-- New clue - a view from one spot: Oscar sits on a small old stump (stump_top.png) looking through a
-  scattered stand of bamboo (bamboo_stock.png). Click the stump and he hops up; the camera swings
-  behind him onto the view. Sniffing leads to the stump.
+- New clue - three stumps among the bamboo (stump_top.png, bamboo_stock.png), of different sizes - but
+  the order is the number of bamboo stalks round each (1, 2, 3), not the size. Sniff them in that order
+  (a wrong one starts again), then hop Oscar up onto the last. Click a stump to walk over and sniff it.
 - The designer rules out rival answers directly and the solver cuts off dead ends early, so 6x6 boards
   design in seconds to minutes: `node scripts/gen-puzzles.mjs 3 [index ...]`.
 
@@ -42,11 +47,18 @@ Finishing a grove's stand opens the standing-stone gate to the next grove; paw p
 - New rule - shape blocks: the region a shape sits in must be covered exactly by the shapes inside it,
   drawn upright; tilted shapes may be turned.
 - New clue - a scent trail: once stand 1 is complete, sniffing shows faint paw prints near Oscar for a
-  few seconds. Follow them (sniff again to see more) to a heap of decaying leaves at the foot of a cedar; a second pedestal rises beside it.
+  few seconds. Follow them (sniff again to see more) to a heap of decaying leaves at the foot of a cedar.
+  Sniffing it scatters it: an L shows pressed into the soil, and the leaves settle into L-, J- and
+  T-shaped heaps round the tree. Sniff the one that matches (same way round) and the pedestal rises.
 - Design more: `node scripts/gen-puzzles.mjs 2 [index ...]`.
  (Tools button or T)
 Like ForestWitness2's Tools: G1-G5 jump between groves; pick a puzzle (P1-P6), Focus Board, Solve Puzzle,
 Solve Stand (all remaining puzzles), Go to Clue, Go to Pedestal, Reveal Clue, Reset Stand. Groves 2-5 light up as they are built. The graphics Inspector (H) stays separate.
+
+## Stand 1 (Mossy Clearing)
+- Clue - the mushroom line: mushrooms wind through the ferns from a fairy ring (like a panel's start
+  circle) to a stubby end. Walk Oscar from the ring along the line to its end without straying; the
+  mushrooms he's passed glow, and go dark if he leaves the line. Backwards does nothing.
 
 ## Mouse controls (primary, like ForestWitness1 and 2)
 - Click the ground: Oscar trots there. Double-click: he runs.

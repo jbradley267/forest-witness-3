@@ -11,6 +11,10 @@ export class Sfx {
       if (k !== 'sniff') a.addEventListener('error', () => { a.src = assetUrl(AUDIO.fallbackBark); }, { once: true });
       this.files[k] = a;
     }
+    // a recorded sneeze, if public/assets/audio/dog_sneeze.wav is there; otherwise a made-up one
+    this.sneezeFile = new Audio(assetUrl('audio/dog_sneeze.wav'));
+    this.sneezeFile.preload = 'auto'; this.sneezeFile.volume = 0.6; this.haveSneeze = true;
+    this.sneezeFile.addEventListener('error', () => { this.haveSneeze = false; }, { once: true });
     this.ctx = null;
     const unlock = () => { this.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); this.ctx.resume?.(); };
     window.addEventListener('pointerdown', unlock);
@@ -51,6 +55,30 @@ export class Sfx {
     const g = ctx.createGain(); g.gain.value = 0.6;
     src.connect(f).connect(g).connect(ctx.destination);
     src.start();
+  }
+
+  /** A dog's sneeze: a short breathy 'ah-' then a sharp 'choo' (Oscar, after a wrong sniff). */
+  sneeze() {
+    if (this.muted) return;
+    if (this.haveSneeze && this.sneezeFile.readyState >= 2) { try { this.sneezeFile.currentTime = 0; this.sneezeFile.play().catch(() => {}); return; } catch { /* fall through */ } }
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const burst = (start, len, f0, f1, q, peak, attack) => {
+      const n = Math.floor(ctx.sampleRate * len), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, t0 + start); f.frequency.exponentialRampToValueAtTime(f1, t0 + start + len);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + start);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + start + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + len);
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start(t0 + start); src.stop(t0 + start + len);
+    };
+    burst(0, 0.32, 700, 1500, 1.2, 0.18, 0.26);       // 'ah-': a quick breath in, rising
+    burst(0.36, 0.2, 3200, 1400, 0.9, 0.9, 0.008);    // 'choo!': a sharp burst out
+    burst(0.37, 0.14, 900, 500, 1.5, 0.35, 0.01);     // body to the burst
   }
 
   /** Rising air rush as something bursts out of the ground. */

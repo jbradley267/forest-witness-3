@@ -143,6 +143,24 @@ async function start() {
     toast: (msg, ms) => toast(msg, ms),
   };
   const game = createGame({ scene, camera, oscar, controller, treeSpots, assets, hud, canvas, ambience: birds, gates });
+  // clear ferns, grass and flowers from spots a clue needs kept open (e.g. round the little leaf heaps)
+  {
+    const clearings = game.sites.flatMap((s) => s.clue.clearings || []);
+    if (clearings.length) {
+      const m = new THREE.Matrix4(), p = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      const meshes = [];
+      understory.traverse((o) => { if (o.isInstancedMesh) meshes.push(o); });
+      flowers?.traverse((o) => { if (o.isInstancedMesh) meshes.push(o); });
+      for (const mesh of meshes) {
+        const k = mesh.name === 'ferns' ? 1 : 0.55;                   // ferns spread wide; grass and flowers are small
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, m); p.setFromMatrixPosition(m);
+          if (clearings.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r * k)) mesh.setMatrixAt(i, zero);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
   const playtest = createPlaytest({ game, controller, hud });
   game.onChange = () => playtest.render();
 

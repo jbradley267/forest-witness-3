@@ -33,7 +33,10 @@ function bambooGeometry(h, scale, rand) {
   return mergeGeometries(parts);
 }
 
-/** A lobed, root-flared stump (top 0.45 m above the ground, sunk 0.35 m below), with a cut top. */
+// The stump is kept small (a third of full size) so it doesn't give the clue away.
+const STUMP_SCALE = 1 / 3;
+
+/** A lobed, root-flared stump (top 0.45 m above the ground, sunk 0.35 m below, before scaling), with a cut top. */
 function buildStump(rand, tex) {
   const N = 56, rows = 6, top = 0.45, bottom = -0.35;
   const R = (a) => 0.6 * (1 + 0.1 * Math.sin(3 * a + 0.4) + 0.05 * Math.sin(5 * a + 1.3));   // clover-like outline
@@ -112,7 +115,8 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
   const fwd = new THREE.Vector3(Math.sin(facing), 0, Math.cos(facing));
   const right = new THREE.Vector3(fwd.z, 0, -fwd.x);
   const sy = heightAt(spot.x, spot.z);
-  const eye = new THREE.Vector3(spot.x, sy + 1.45 + 0.45, spot.z).addScaledVector(fwd, -2.9);
+  const TOP = 0.45 * STUMP_SCALE;                                   // height of the stump's cut top
+  const eye = new THREE.Vector3(spot.x, sy + 1.45 + TOP, spot.z).addScaledVector(fwd, -2.9);
 
   // the paw print as it should look, on a picture plane 8 m ahead of the eye (x right, y up, metres)
   const S = 1.5, pic = [];
@@ -130,6 +134,13 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
   capMat.emissiveNode = mix(vec3(0, 0, 0), vec3(1.0, 0.8, 0.45), glow);
   const capGeo = new THREE.SphereGeometry(0.1, 12, 8);              // a firefly glow at each stalk's top
 
+  // the three stumps' places (built further down); the open grove's bamboo keeps clear of them, so the
+  // stalks standing round each stump can be counted
+  const STUMPS = [
+    { size: 1,     at: [-0.3, 0],    count: 3 },                    // [metres forward, metres right] from the old spot:
+    { size: 0.5,   at: [-1.2, -2.5], count: 2 },                    // a loose cluster at the near edge of the bamboo
+    { size: 4 / 3, at: [1.0, -2.6],  count: 1 },
+  ].map((q) => ({ ...q, x: spot.x + fwd.x * q.at[0] + right.x * q.at[1], z: spot.z + fwd.z * q.at[0] + right.z * q.at[1] }));
   const stalks = [], caps = [];
   pic.forEach(([px, py]) => {
     // the ray from the eye through this point of the picture; put a fungus somewhere along it
@@ -140,6 +151,7 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
       const p = eye.clone().addScaledVector(dir, t);
       const ground = heightAt(p.x, p.z), h = p.y - ground;
       if (h < 0.3 || h > 4.6) continue;                                 // needs a snag of sensible height
+      if (STUMPS.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.4)) continue;   // the grove keeps a little back, so only a stump's own stalks stand right by it
       const scale = t / 8;                                              // further = bigger, so all look alike
       const snag = new THREE.Mesh(bambooGeometry(h, scale, rand), snagMat);
       snag.position.set(p.x, ground, p.z);
@@ -158,13 +170,34 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
     }
   });
 
-  // the stump: an old sawn-off tree just where Oscar should sit, sunk into the ground. If your photo
-  // public/assets/textures/stump_top.png is there, its cut face becomes the top and its bark the sides;
-  // otherwise rings are drawn here and the grove's bark is used.
-  const stump = buildStump(rand, tex);
-  stump.position.set(spot.x, sy, spot.z);
-  stump.rotation.y = rand() * Math.PI * 2;
-  group.add(stump);
+  // three old stumps among the bamboo, of different sizes - but it's the bamboo stalks standing round
+  // each one (one, two or three) that give the order, not the size. Sniff them by that count, then hop
+  // up onto the last. Each wears your photo public/assets/textures/stump_top.png if it's there.
+  const stumps = STUMPS.map(({ size, count, x, z }) => {
+    const y = heightAt(x, z);
+    const mesh = buildStump(rand, tex);
+    const k = STUMP_SCALE * size;
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(k);
+    mesh.rotation.y = rand() * Math.PI * 2;
+    group.add(mesh);
+    // its own stalks (one, two or three), the same bamboo as the grove, standing right at its foot and
+    // spread round it so they can be counted
+    const a0 = rand() * Math.PI * 2;
+    for (let n = 0; n < count; n++) {
+      const a = a0 + (n / count) * Math.PI * 2 + (rand() - 0.5) * 0.3, rr = 0.75 * k + 0.12;
+      const sx = x + Math.cos(a) * rr, sz = z + Math.sin(a) * rr, h = 2.3 + rand() * 0.8;
+      const st = new THREE.Mesh(bambooGeometry(h, 1, rand), snagMat);
+      st.position.set(sx, heightAt(sx, sz), sz);
+      st.castShadow = true;
+      st.userData.h = h; st.userData.scale = 1;
+      stalks.push(st); group.add(st);
+    }
+    return { size, count, mesh, x, z, y, top: y + 0.45 * k, r: 0.75 * k + 0.05, sniffed: false };
+  });
+  const byCount = [...stumps].sort((a, b) => a.count - b.count);    // the order to sniff them in
+  const biggest = byCount[byCount.length - 1];                      // (the last in the count: hop up on it)
+  const stump = stumps[0].mesh;
 
   // your bamboo_stock.png (public/assets/textures): each stalk becomes the picture, standing up and
   // always turned toward you, like a real stalk seen from any side. Without it, the drawn bamboo stays.
@@ -183,24 +216,63 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
     billboards = true;
   }, undefined, () => {});
 
-  let found = false, t = 0;
+  // the glow on a stump's cut top once it's been sniffed in the right order
+  // (each stump has its own materials; the top one - the cut face - glows)
+  stumps.forEach((st) => st.mesh.traverse((o) => {
+    const top = Array.isArray(o.material) ? o.material[1] : null;
+    if (top) { top.emissive = new THREE.Color(0xffb347); top.emissiveIntensity = 0; st.mats = [top]; }
+  }));
+    let found = false, t = 0, next = 0, ready = false;
+  const nearest = (pos) => {
+    let best = null, bd = Infinity;
+    for (const st of stumps) { const d = Math.hypot(pos.x - st.x, pos.z - st.z) - st.r; if (d < bd) { bd = d; best = st; } }
+    return bd < 1.0 ? best : null;
+  };
   return {
     position: new THREE.Vector3(spot.x, sy, spot.z),
     facing, fwd, eye,
-    platform: { x: spot.x, z: spot.z, r: 0.75, y: sy + 0.45 },   // Oscar hops up onto the stump (the whole top)
-    stump,                                                        // clicking it sends Oscar up onto it
+    platforms: stumps.map((st) => ({ x: st.x, z: st.z, r: st.r, y: st.top })),   // Oscar can stand on any of them
+    stump,
+    meshes: stumps.map((st) => st.mesh),
     /** where the picture's middle sits on the ground (the pedestal rises there) */
     picture: new THREE.Vector3(centre.x, heightAt(centre.x, centre.z), centre.z),
     get found() { return found; },
-    reveal(instant = false) { found = true; if (instant) t = 10; },
-    /** is the camera looking at it from (nearly) the right place? */
-    aligned(camera) {
-      const dxz = Math.hypot(camera.position.x - eye.x, camera.position.z - eye.z);
-      const look = new THREE.Vector3(); camera.getWorldDirection(look); look.y = 0; look.normalize();
-      return dxz < 1.3 && look.dot(fwd) > Math.cos(THREE.MathUtils.degToRad(13));
+    get ready() { return ready && !found; },
+    reveal(instant = false) { found = true; next = 3; stumps.forEach((st) => { st.sniffed = true; }); if (instant) t = 10; },
+    /** clicking a stump: walk to its edge and sniff it - or, once all three are sniffed, hop up on the biggest */
+    approach(mesh, pos) {
+      const st = stumps.find((q) => q.mesh === mesh);
+      if (next === 3 && st === biggest && !found) return { x: st.x, z: st.z, say: 'Oscar hops up onto the stump!' };
+      if (found) return st === biggest ? { x: st.x, z: st.z } : { say: 'An old stump among the bamboo.' };
+      const dx = pos.x - st.x, dz = pos.z - st.z, d = Math.hypot(dx, dz) || 1;
+      return { x: st.x + dx / d * (st.r + 0.45), z: st.z + dz / d * (st.r + 0.45), face: new THREE.Vector3(st.x, st.y, st.z), sniff: true, say: 'Oscar trots over to the stump...' };
     },
-    update(dt, camera) {
+    hoverText(mesh) {
+      const st = stumps.find((q) => q.mesh === mesh);
+      if (found) return st === biggest ? 'Click to have Oscar hop up on the stump' : '';
+      return next === 3 && st === biggest ? 'Click to have Oscar hop up on the stump' : 'Click to have Oscar sniff this stump';
+    },
+    sniff(pos, d) {
+      if (found) return null;
+      const st = nearest(pos);
+      if (!st) return { toward: new THREE.Vector3(spot.x, sy, spot.z),
+        hint: d < 10 ? 'Old stumps among the bamboo...' : d < 18 ? 'The scent is getting stronger.' : 'A faint scent drifts on the air...' };
+      const face = new THREE.Vector3(st.x, st.y, st.z);
+      if (next === 3) return st === biggest ? { face, ms: 3000, hint: 'Oscar looks up at this stump, tail wagging.' } : { face, ms: 2500, hint: 'Oscar has sniffed this one already.' };
+      if (st === byCount[next]) {
+        st.sniffed = true; next++;
+        if (next === 3) return { face, tone: 'right', ms: 3500, hint: 'Oscar looks up at the stump, tail wagging hard.' };
+        return { face, tone: 'right', ms: 2500, hint: 'Oscar wags his tail.' };
+      }
+      if (st.sniffed) return { face, ms: 2500, hint: 'Oscar has sniffed this stump already.' };
+      stumps.forEach((q) => { q.sniffed = false; }); next = 0;
+      return { face, tone: 'wrong', ms: 3000, hint: 'Oscar sneezes. The glow fades from the stumps.' };
+    },
+    update(dt, camera, oscarPos) {
       if (billboards && camera) for (const st of stalks) st.rotation.y = Math.atan2(camera.position.x - st.position.x, camera.position.z - st.position.z);
+      for (const st of stumps) for (const m of st.mats || []) m.emissiveIntensity += ((st.sniffed ? 0.35 : 0) - m.emissiveIntensity) * Math.min(1, dt * 3);
+      // up on the biggest stump after sniffing all three in order
+      if (!found && next === 3 && oscarPos && Math.hypot(oscarPos.x - biggest.x, oscarPos.z - biggest.z) < biggest.r && oscarPos.y >= biggest.top - 0.02) ready = true;
       if (!found) return;
       t += dt;
       glow.value = Math.min(1, t / 1.2) * (0.75 + 0.25 * Math.sin(t * 2));
