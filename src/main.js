@@ -1,3 +1,4 @@
+import { modeChosen, showModeCard, setMode, GENTLE } from './game/mode.js';
 import './style.css';
 import * as THREE from 'three/webgpu';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
@@ -248,6 +249,12 @@ async function start() {
     inspector.update(dt, { renderer: backend, quality: `${QUALITY[qName].label}${params.get('opt') ? ` [${params.get('opt')}]` : ''}${choice.auto ? ` (auto, ${auto?.done ?? 0} steps down${auto?.pending ? `, ${QUALITY[auto.pending].label} next grove` : ''})` : ''}`, gpu: choice.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 48), textures: texSet, calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles });
   }
   loadingEl.classList.add('done');
+  { const mb = document.querySelector('#topbar [data-act="mode"]'); if (mb) { mb.textContent = GENTLE ? 'Mode: Gentle' : 'Mode: Full'; mb.title = 'Full game or Gentle - each keeps its own progress'; } }
+  // first visit: Full game or Gentle? (someone already partway through the full game just carries on)
+  if (!modeChosen()) {
+    let started = false; try { started = !!localStorage.getItem('forestwitness3:progress:v2'); } catch { /* ignore */ }
+    if (started) setMode('full'); else setTimeout(() => showModeCard({ first: true }), 600);
+  }
   renderer.setAnimationLoop(frame);
 
   if (import.meta.env.DEV) window.__fw3 = { THREE, renderer, scene, camera, walker, post, frame, trees, auto, choice, oscar, controller, game, playtest, gorge };

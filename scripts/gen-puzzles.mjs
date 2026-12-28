@@ -263,11 +263,67 @@ const STAND5_SPECS = [
   { name: 'Snowfield', w: 6, h: 6, colors: 2, max: { eraser: 2, triangle: 10, square: 5, dot: 4, broken: 5 }, min: { eraser: 1, triangle: 4, square: 2 }, maxSolutions: 1, minRegions: 4, minElements: 12 },
   { name: 'Summit Keeper', w: 6, h: 6, symmetry: true, colors: 2, max: { eraser: 2, triangle: 6, square: 4, star: 2, dot: 2, broken: 3 }, min: { eraser: 2, triangle: 3, square: 2 }, maxSolutions: 1, minRegions: 4, minElements: 11 },
 ];
+// ---- Gentle mode: the same five rules on small, introductory boards (3x3 and 4x4), one idea at a
+// time, with a few more ways to win - a warm-up for the full game.
+const G1 = { minRegions: 1, minElements: 2 };
+const GENTLE1_SPECS = [
+  { name: 'First Steps', w: 3, h: 3, max: { dot: 3 }, min: { dot: 2 }, maxSolutions: 4, ...G1 },
+  { name: 'Two Colours', w: 3, h: 3, colors: 2, max: { square: 4 }, min: { square: 2 }, maxSolutions: 4, ...G1, minRegions: 2 },
+  { name: 'Mind the Gap', w: 3, h: 3, max: { broken: 3, dot: 1 }, min: { broken: 2, dot: 1 }, maxSolutions: 3, ...G1, minElements: 3 },
+  { name: 'Star Pair', w: 3, h: 3, colors: 2, max: { star: 4 }, min: { star: 2 }, maxSolutions: 4, ...G1, minRegions: 2 },
+  { name: 'Soft Moss', w: 4, h: 4, colors: 2, max: { square: 4, dot: 2, broken: 1 }, min: { square: 2, dot: 1 }, maxSolutions: 3, minRegions: 2, minElements: 4 },
+  { name: 'Moss Warden', w: 4, h: 4, colors: 2, max: { square: 3, star: 4, broken: 2 }, min: { square: 1, star: 2 }, maxSolutions: 3, minRegions: 2, minElements: 5 },
+];
+const GENTLE2_SPECS = [
+  { name: 'One Block', w: 3, h: 3, max: { shape: 1 }, min: { shape: 1 }, maxSolutions: 4, minRegions: 2, minElements: 1, maxRegionArea: 4 },
+  { name: 'Two Blocks', w: 3, h: 3, max: { shape: 2 }, min: { shape: 2 }, maxSolutions: 4, minRegions: 2, minElements: 2, maxRegionArea: 4 },
+  { name: 'Log Pile', w: 4, h: 4, max: { shape: 2, broken: 2 }, min: { shape: 2 }, maxSolutions: 3, minRegions: 2, minElements: 3, maxRegionArea: 5 },
+  { name: 'Mossy Blocks', w: 4, h: 4, colors: 2, max: { shape: 2, square: 2 }, min: { shape: 1, square: 2 }, maxSolutions: 3, minRegions: 2, minElements: 3, maxRegionArea: 5 },
+  { name: 'A Turn', w: 4, h: 4, max: { shape: 2, broken: 1 }, min: { shape: 2 }, maxSolutions: 3, minRegions: 2, minElements: 2, rotatable: 1, maxRegionArea: 5 },
+  { name: 'Den Door', w: 4, h: 4, max: { shape: 3, dot: 1 }, min: { shape: 2, dot: 1 }, maxSolutions: 3, minRegions: 2, minElements: 4, rotatable: 0.4, maxRegionArea: 6 },
+];
+const GENTLE3_SPECS = [
+  { name: 'One Two Three', w: 3, h: 3, max: { triangle: 3 }, min: { triangle: 2 }, maxSolutions: 4, minRegions: 1, minElements: 2 },
+  { name: 'Small Steps', w: 3, h: 3, max: { triangle: 4 }, min: { triangle: 3 }, maxSolutions: 3, minRegions: 1, minElements: 3 },
+  { name: 'Twig Count', w: 4, h: 4, max: { triangle: 4, broken: 1 }, min: { triangle: 3 }, maxSolutions: 3, minRegions: 1, minElements: 4 },
+  { name: 'Maple Squares', w: 4, h: 4, colors: 2, max: { triangle: 3, square: 2 }, min: { triangle: 2, square: 2 }, maxSolutions: 3, minRegions: 2, minElements: 4 },
+  { name: 'Lantern Path', w: 4, h: 4, max: { triangle: 3, dot: 2 }, min: { triangle: 2, dot: 1 }, maxSolutions: 3, minRegions: 1, minElements: 4 },
+  { name: 'Hollow Warden', w: 4, h: 4, colors: 2, max: { triangle: 4, star: 2 }, min: { triangle: 2, star: 2 }, maxSolutions: 3, minRegions: 2, minElements: 5 },
+];
+const GENTLE4_SPECS = [
+  { name: 'Reflection', w: 4, h: 3, symmetry: true, max: { dot: 2 }, min: { dot: 1 }, maxSolutions: 4, minRegions: 1, minElements: 1 },
+  { name: 'Mirror Dots', w: 4, h: 4, symmetry: true, max: { dot: 3 }, min: { dot: 2 }, maxSolutions: 3, minRegions: 1, minElements: 2 },
+  { name: 'Still Water', w: 4, h: 4, symmetry: true, max: { broken: 3, dot: 1 }, min: { broken: 2 }, maxSolutions: 3, minRegions: 1, minElements: 3 },
+  { name: 'Two Shores', w: 4, h: 4, symmetry: true, colors: 2, max: { square: 3 }, min: { square: 2 }, maxSolutions: 3, minRegions: 2, minElements: 2 },
+  { name: 'Falling Steps', w: 5, h: 4, symmetry: true, max: { triangle: 3 }, min: { triangle: 2 }, maxSolutions: 3, minRegions: 1, minElements: 2 },
+  { name: 'Pool Warden', w: 5, h: 4, symmetry: true, colors: 2, max: { square: 3, dot: 1 }, min: { square: 2, dot: 1 }, maxSolutions: 2, minRegions: 2, minElements: 3 },
+];
+const GENTLE5_SPECS = [
+  { name: 'Clean Slate', w: 3, h: 3, colors: 2, max: { eraser: 1, square: 3 }, min: { eraser: 1, square: 3 }, maxSolutions: 4, minRegions: 1, minElements: 4 },
+  { name: 'Lonely Star', w: 3, h: 3, colors: 2, max: { eraser: 1, star: 3 }, min: { eraser: 1, star: 1 }, maxSolutions: 4, minRegions: 1, minElements: 3 },
+  { name: 'Ridge Squares', w: 4, h: 4, colors: 2, max: { eraser: 1, square: 6, broken: 2, dot: 1 }, min: { eraser: 1, square: 3 }, maxSolutions: 3, minRegions: 2, minElements: 5 },
+  { name: 'Wrong Count', w: 4, h: 4, max: { eraser: 1, triangle: 3 }, min: { eraser: 1, triangle: 2 }, maxSolutions: 3, minRegions: 2, minElements: 3 },
+  { name: 'Spare Block', w: 4, h: 4, max: { eraser: 1, shape: 2 }, min: { eraser: 1, shape: 1 }, maxSolutions: 3, minRegions: 2, minElements: 3, maxRegionArea: 5 },
+  { name: 'Summit Warden', w: 4, h: 4, colors: 2, max: { eraser: 1, square: 3, star: 2 }, min: { eraser: 1, square: 2, star: 2 }, maxSolutions: 3, minRegions: 2, minElements: 5 },
+];
+
 // node scripts/gen-puzzles.mjs [stand] [index ...]  -> designs only those (handy for running in parallel)
-const [standArg, ...rest] = process.argv.slice(2).map(Number);
-const stand = standArg || 1;
-const SPECS = { 1: STAND1_SPECS, 2: STAND2_SPECS, 3: STAND3_SPECS, 4: STAND4_SPECS, 5: STAND5_SPECS }[stand];
-const only = rest;
+// stand: 1-5 for the full game, g1-g5 for Gentle mode
+const [standArg = '1', ...rest] = process.argv.slice(2);
+const stand = String(standArg);
+const SPECS = { 1: STAND1_SPECS, 2: STAND2_SPECS, 3: STAND3_SPECS, 4: STAND4_SPECS, 5: STAND5_SPECS,
+  g1: GENTLE1_SPECS, g2: GENTLE2_SPECS, g3: GENTLE3_SPECS, g4: GENTLE4_SPECS, g5: GENTLE5_SPECS }[stand];
+const only = rest.map(Number);
 const out = SPECS.map((s, i) => [s, i]).filter(([, i]) => !only.length || only.includes(i))
-  .map(([s, i]) => ({ id: `s${stand}-${i + 1}`, name: s.name, ...design(s) }));
+  .map(([s, i]) => {
+    const id = `${stand.startsWith('g') ? stand : 's' + stand}-${i + 1}`;
+    if (!stand.startsWith('g')) return { id, name: s.name, ...design(s) };
+    // Gentle boards have few symbols: when needed, allow a few more ways to win (never over 6) and
+    // a broken edge or two, the gentlest way to close off extra routes
+    for (let extra = 0; ; extra++) {
+      const spec = { ...s, maxSolutions: Math.min(6, s.maxSolutions + extra), max: { ...s.max, broken: (s.max.broken || 0) + Math.floor(extra / 2) } };
+      try { return { id, name: s.name, ...design(spec) }; }
+      catch (e) { if (extra >= 7) throw e; }
+    }
+  });
 console.log(JSON.stringify(out, null, 1));

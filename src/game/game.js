@@ -1,3 +1,4 @@
+import { showModeCard, setMode, GENTLE } from './mode.js';
 import { createRules } from '../ui/rules.js';
 import * as THREE from 'three/webgpu';
 import { createScent } from './scent.js';
@@ -166,14 +167,16 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     el.id = 'ending';
     el.innerHTML = `<div class="card"><h1>ForestWitness 3</h1><p class="lamps">${'<i></i>'.repeat(5)}</p>
       <p>All thirty lamps glow. From the mossy clearing to the ridge at sunset, Oscar has sniffed out every secret the forest kept.</p>
-      <p class="small">Thank you for playing.</p><button>Keep exploring</button></div>`;
+      ${GENTLE ? '<p>That was Gentle mode. The full game walks the same forest with bigger boards and single answers - ready for it?</p>' : ''}
+      <p class="small">Thank you for playing.</p><button>Keep exploring</button>${GENTLE ? ' <button class="tofull">Play the full game</button>' : ''}</div>`;
     el.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,14,8,0.45);z-index:50;opacity:0;transition:opacity 1.5s';
     const card = el.querySelector('.card');
     card.style.cssText = 'max-width:520px;padding:28px 34px;border-radius:14px;background:rgba(32,26,18,0.88);color:#f3e7cf;text-align:center;font:16px/1.5 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,0.5)';
     card.querySelector('h1').style.cssText = 'margin:0 0 6px;color:#ffd36a;font-size:28px;letter-spacing:0.5px';
     card.querySelectorAll('.lamps i').forEach((i) => { i.style.cssText = 'display:inline-block;width:16px;height:16px;margin:0 5px;border-radius:50%;background:#ffd36a;box-shadow:0 0 12px #ffc040'; });
     card.querySelector('.small').style.cssText = 'opacity:0.75;font-size:14px';
-    card.querySelector('button').style.cssText = 'margin-top:10px;padding:8px 20px;border-radius:20px;border:1px solid #ffd36a;background:transparent;color:#ffd36a;font-size:15px;cursor:pointer';
+    card.querySelectorAll('button').forEach((b) => { b.style.cssText = 'margin:10px 4px 0;padding:8px 20px;border-radius:20px;border:1px solid #ffd36a;background:transparent;color:#ffd36a;font-size:15px;cursor:pointer'; });
+    card.querySelector('.tofull')?.addEventListener('click', () => setMode('full'));
     card.querySelector('button').onclick = () => { el.style.opacity = '0'; setTimeout(() => el.remove(), 1500); onClose?.(); };
     document.body.appendChild(el);
     requestAnimationFrame(() => { el.style.opacity = '1'; });
@@ -399,6 +402,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     if (act === 'pedestal') walkToPedestal(null);
     if (act === 'bark') sfx.play('bark');
     if (act === 'audio') { muted = !muted; localStorage.setItem(`${GAME_KEY}:muted`, muted ? '1' : '0'); applyMute(); }
+    if (act === 'mode') showModeCard();
     if (act === 'restart') {
       if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Confirm?'; setTimeout(() => { b.classList.remove('armed'); b.textContent = 'Restart'; }, 3000); return; }
       localStorage.removeItem(SAVE_KEY); localStorage.removeItem(`${GAME_KEY}:progress:v1`); location.reload();

@@ -99,6 +99,14 @@ clearing; walk up to it and press **E** to study it (E / Esc to step back). **B*
 On the board: click Oscar's face to start, trace along the lines to the exit at the top right, right-click
 to cancel. Rules as in ForestWitness2: pass every dot, never cross a broken line, keep different-coloured
 squares apart, and give every star exactly one partner of its colour in its region.
+**Full game or Gentle.** The first time the game opens it asks how to play. *Full game* is the thirty
+puzzles described below. *Gentle* walks the same five groves and solves the same clues, but each pedestal
+holds small introductory boards (3x3 and 4x4) that bring in each symbol one idea at a time - a warm-up
+before the full game. Each mode keeps its own save and remembers its own grove; the **Mode** button in the
+top bar switches at any time, and finishing Gentle invites you on to the full game. A link with
+`?mode=gentle` (or `?mode=full`) opens straight into that mode - handy for sharing. Someone already
+partway through the full game is never asked; they simply carry on. Gentle's boards live in
+`src/puzzles/gentle1.js`-`gentle5.js`, designed by `node scripts/gen-puzzles.mjs g1` (to `g5`).
 **Stuck on what the symbols mean?** The small **?** at the left of the bar under the board opens a card
 explaining the symbol that stand introduces (with a drawing of it), plus a reminder of the older rules
 still in play. It never gives away an answer. Close it with x, Esc or the ? again.

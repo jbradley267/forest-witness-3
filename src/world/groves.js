@@ -3,6 +3,7 @@
 // Everything that makes a grove look different lives here: ground shape, stream, trees, ferns,
 // props, light and mist, where Oscar arrives, and the gates that lead on.
 
+import { GROVE_KEY } from '../game/mode.js';
 export const GROVES = {
   1: {
     id: 1, name: 'Mossy Clearing',
@@ -92,7 +93,7 @@ export const GROVES = {
 
 const pick = () => {
   const p = new URLSearchParams(location.search).get('grove');
-  const n = Number(p || localStorage.getItem('forestwitness3:grove') || 1);
+  const n = Number(p || localStorage.getItem(GROVE_KEY) || 1);
   return GROVES[n] ? n : 1;
 };
 
@@ -104,7 +105,7 @@ export const G = GROVES[pick()];
  * name, and reload into it (a clean start frees the old grove's memory).
  */
 export function travelTo(to, arriveAtGateFrom = G.id) {
-  localStorage.setItem('forestwitness3:grove', String(to));
+  localStorage.setItem(GROVE_KEY, String(to));
   localStorage.setItem('forestwitness3:arrive', String(arriveAtGateFrom));
   const url = new URL(location.href);
   url.searchParams.delete('grove');

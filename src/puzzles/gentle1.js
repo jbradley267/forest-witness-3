@@ -1,0 +1,11 @@
+// Gentle mode, stand 1 - squares, stars, dots and broken edges, one at a time on 3x3 boards, then together on 4x4.
+// Small introductory boards designed by scripts/gen-puzzles.mjs g1; scripts/verify-puzzles.mjs proves each
+// one solvable before every build.
+export const GENTLE1 = [
+  {"id":"g1-1","name":"First Steps","w":3,"h":3,"start":[0,3],"exit":[3,0,"up"],"broken":["h:0,2"],"dots":["h:2,1","h:0,1","v:1,0"],"cells":[]},
+  {"id":"g1-2","name":"Two Colours","w":3,"h":3,"start":[0,3],"exit":[3,0,"up"],"broken":["h:0,1"],"dots":[],"cells":[{"x":2,"y":1,"type":"square","color":"blue"},{"x":2,"y":2,"type":"square","color":"yellow"},{"x":1,"y":2,"type":"square","color":"blue"},{"x":1,"y":0,"type":"square","color":"yellow"}]},
+  {"id":"g1-3","name":"Mind the Gap","w":3,"h":3,"start":[0,3],"exit":[3,0,"up"],"broken":["h:1,3","v:3,0","h:0,3","h:2,1"],"dots":["v:1,1"],"cells":[]},
+  {"id":"g1-4","name":"Star Pair","w":3,"h":3,"start":[0,3],"exit":[3,0,"up"],"broken":[],"dots":[],"cells":[{"x":2,"y":0,"type":"star","color":"green"},{"x":1,"y":2,"type":"star","color":"green"},{"x":1,"y":1,"type":"star","color":"yellow"},{"x":0,"y":1,"type":"star","color":"yellow"},{"x":2,"y":1,"type":"star","color":"blue"},{"x":0,"y":0,"type":"star","color":"blue"},{"x":2,"y":2,"type":"star","color":"yellow"},{"x":1,"y":0,"type":"star","color":"yellow"}]},
+  {"id":"g1-5","name":"Soft Moss","w":4,"h":4,"start":[0,4],"exit":[4,0,"up"],"broken":["h:1,0","h:0,4","v:2,3"],"dots":["v:4,3","h:1,2"],"cells":[{"x":1,"y":1,"type":"square","color":"blue"},{"x":2,"y":1,"type":"square","color":"yellow"},{"x":0,"y":1,"type":"square","color":"blue"},{"x":2,"y":0,"type":"square","color":"blue"}]},
+  {"id":"g1-6","name":"Moss Warden","w":4,"h":4,"start":[0,4],"exit":[4,0,"up"],"broken":["h:0,3","v:3,0"],"dots":[],"cells":[{"x":2,"y":2,"type":"square","color":"blue"},{"x":3,"y":2,"type":"star","color":"blue"},{"x":2,"y":3,"type":"star","color":"blue"},{"x":1,"y":1,"type":"square","color":"blue"},{"x":2,"y":1,"type":"square","color":"blue"},{"x":0,"y":1,"type":"star","color":"yellow"},{"x":2,"y":0,"type":"star","color":"yellow"},{"x":1,"y":0,"type":"star","color":"blue"},{"x":3,"y":0,"type":"star","color":"blue"}]},
+];

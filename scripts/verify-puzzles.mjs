@@ -6,8 +6,14 @@ import { STAND2 } from '../src/puzzles/stand2.js';
 import { STAND3 } from '../src/puzzles/stand3.js';
 import { STAND4 } from '../src/puzzles/stand4.js';
 import { STAND5 } from '../src/puzzles/stand5.js';
+import { GENTLE1 } from '../src/puzzles/gentle1.js';
+import { GENTLE2 } from '../src/puzzles/gentle2.js';
+import { GENTLE3 } from '../src/puzzles/gentle3.js';
+import { GENTLE4 } from '../src/puzzles/gentle4.js';
+import { GENTLE5 } from '../src/puzzles/gentle5.js';
 
-const STANDS = { 'Stand 1': STAND1, 'Stand 2': STAND2, 'Stand 3': STAND3, 'Stand 4': STAND4, 'Stand 5': STAND5 };
+const STANDS = { 'Stand 1': STAND1, 'Stand 2': STAND2, 'Stand 3': STAND3, 'Stand 4': STAND4, 'Stand 5': STAND5,
+  'Gentle 1': GENTLE1, 'Gentle 2': GENTLE2, 'Gentle 3': GENTLE3, 'Gentle 4': GENTLE4, 'Gentle 5': GENTLE5 };
 let failed = false;
 for (const [name, puzzles] of Object.entries(STANDS)) {
   for (const p of puzzles) {

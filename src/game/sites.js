@@ -10,27 +10,35 @@ import { createReflectClue } from './reflectClue.js';
 import { STAND4 } from '../puzzles/stand4.js';
 import { STAND5 } from '../puzzles/stand5.js';
 import { createStonesClue } from './stonesClue.js';
+import { GENTLE1 } from '../puzzles/gentle1.js';
+import { GENTLE2 } from '../puzzles/gentle2.js';
+import { GENTLE3 } from '../puzzles/gentle3.js';
+import { GENTLE4 } from '../puzzles/gentle4.js';
+import { GENTLE5 } from '../puzzles/gentle5.js';
+import { GENTLE } from './mode.js';
 import { createMushroomLine } from './mushroomLine.js';
 import { GAME_KEY } from '../config.js';
 import { G } from '../world/groves.js';
 import { streamDistance } from '../world/terrain.js';
 
 // ---- saved progress: one entry per stand -------------------------------------------------------
-export const SAVE_KEY = `${GAME_KEY}:progress:v2`;
+export const SAVE_KEY = GENTLE ? `${GAME_KEY}:progress:gentle` : `${GAME_KEY}:progress:v2`;   // Gentle keeps its own save
 const OLD_KEY = `${GAME_KEY}:progress:v1`;
 export function loadProgress() {
   const blank = () => ({ s1: { clueFound: false, solved: [] }, s2: { clueFound: false, solved: [] }, s3: { clueFound: false, solved: [] }, s4: { clueFound: false, solved: [] }, s5: { clueFound: false, solved: [] } });
   try {
     const v2 = localStorage.getItem(SAVE_KEY);
     if (v2) { const p = JSON.parse(v2); const b = blank(); for (const k in b) b[k] = { ...b[k], ...(p[k] || {}) }; return b; }
-    const v1 = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');   // patch 09-20 saves: stand 1 only
+    const v1 = GENTLE ? null : JSON.parse(localStorage.getItem(OLD_KEY) || 'null');   // patch 09-20 saves: stand 1 only
     const b = blank(); if (v1) b.s1 = { ...b.s1, ...v1 };
     return b;
   } catch { return blank(); }
 }
 
 /** The six puzzles of each stand, and which stand must be finished before it wakes. */
-export const STANDS = { s1: STAND1, s2: STAND2, s3: STAND3, s4: STAND4, s5: STAND5 };
+export const STANDS = GENTLE
+  ? { s1: GENTLE1, s2: GENTLE2, s3: GENTLE3, s4: GENTLE4, s5: GENTLE5 }       // Gentle: small introductory boards
+  : { s1: STAND1, s2: STAND2, s3: STAND3, s4: STAND4, s5: STAND5 };
 export const REQUIRES = { s2: 's1', s3: 's2', s4: 's3', s5: 's4' };
 
 /**
@@ -51,9 +59,9 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
     // Stand 1: a line of mushrooms through the ferns east of the stream, from a fairy ring to a stubby
     // end - walk it from the ring; pedestal in the clearing.
     sites.push({
-      key: 's1', label: 'Stand 1', grove: G.name, puzzles: STAND1, kind: 'near',
+      key: 's1', label: 'Stand 1', grove: G.name, puzzles: STANDS.s1, kind: 'near',
       clue: createMushroomLine(scene, findClueSpot({ x: 15, z: -9 }, treeSpots), { obstacles: [...obstacles, ...treeSpots] }),
-      pedestal: createPedestal(scene, { x: 0, z: 1, facing: 0, woodTex: assets.pedestalWood, lamps: STAND1.length }),
+      pedestal: createPedestal(scene, { x: 0, z: 1, facing: 0, woodTex: assets.pedestalWood, lamps: STANDS.s1.length }),
       foundText: 'Oscar follows the mushrooms all the way to the end of the line!',
       riseText: 'Something bursts up out of the clearing...',
     });
@@ -77,10 +85,10 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
     const approach = pts[Math.max(0, pts.length - 8)];
     const arrive = pts[Math.max(0, pts.length - 4)];       // where you walk in from, to turn the picture
     sites.push({
-      key: 's2', label: 'Stand 2', grove: G.name, puzzles: STAND2, kind: 'trail',
+      key: 's2', label: 'Stand 2', grove: G.name, puzzles: STANDS.s2, kind: 'trail',
       clue: createLeafClue(scene, boneSpot, tree, edge, (x, z) => streamDistance(x, z) > 2 && Math.hypot(x, z) < 44 && Math.hypot(x - p2.x, z - p2.z) > 3.4 && !obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r || 0.5) + 1.0)),
       trail: createScentTrail(scene, pts),
-      pedestal: createPedestal(scene, { x: p2.x, z: p2.z, facing: Math.atan2(approach.x - p2.x, approach.z - p2.z), woodTex: assets.pedestalWood, lamps: STAND2.length }),
+      pedestal: createPedestal(scene, { x: p2.x, z: p2.z, facing: Math.atan2(approach.x - p2.x, approach.z - p2.z), woodTex: assets.pedestalWood, lamps: STANDS.s2.length }),
       foundText: 'The heap shaped just like the mark in the soil - something was hiding underneath!',
       riseText: 'The ground shakes beside the dig...',
     });
@@ -95,9 +103,9 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
     const side = new THREE.Vector3(clue.fwd.z, 0, -clue.fwd.x);
     const p3 = pedestalAt({ x: clue.picture.x + side.x * 3.4 - clue.fwd.x * 1.5, z: clue.picture.z + side.z * 3.4 - clue.fwd.z * 1.5 }, 1.5);
     sites.push({
-      key: 's3', label: 'Stand 3', grove: G.name, puzzles: STAND3, kind: 'view',
+      key: 's3', label: 'Stand 3', grove: G.name, puzzles: STANDS.s3, kind: 'view',
       clue,
-      pedestal: createPedestal(scene, { x: p3.x, z: p3.z, facing: Math.atan2(4 - p3.x, 9 - p3.z), woodTex: assets.pedestalWood, lamps: STAND3.length }),
+      pedestal: createPedestal(scene, { x: p3.x, z: p3.z, facing: Math.atan2(4 - p3.x, 9 - p3.z), woodTex: assets.pedestalWood, lamps: STANDS.s3.length }),
       foundText: "Oscar stands tall on the old stump, nose high... he's found it!",
       riseText: 'The bamboo rustles, and the ground beside it heaves...',
     });
@@ -109,9 +117,9 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
     obstacles.push(...clue.colliders);                    // the boulder and the log's dry end are solid
     const b = clue.position, p4 = pedestalAt({ x: b.x - 2.5, z: b.z + 4.5 }, 1.8);
     sites.push({
-      key: 's4', label: 'Stand 4', grove: G.name, puzzles: STAND4, kind: 'reflect',
+      key: 's4', label: 'Stand 4', grove: G.name, puzzles: STANDS.s4, kind: 'reflect',
       clue,
-      pedestal: createPedestal(scene, { x: p4.x, z: p4.z, facing: Math.atan2(b.x - p4.x, b.z - p4.z), woodTex: assets.pedestalWood, lamps: STAND4.length }),
+      pedestal: createPedestal(scene, { x: p4.x, z: p4.z, facing: Math.atan2(b.x - p4.x, b.z - p4.z), woodTex: assets.pedestalWood, lamps: STANDS.s4.length }),
       foundText: 'Oscar leans over the still water... and another Oscar looks back at him!',
       riseText: 'The pool shivers, and the bank beside Oscar heaves...',
     });
@@ -123,9 +131,9 @@ export function createSites(scene, treeSpots, assets, obstacles = treeSpots, pla
     obstacles.push(...clue.colliders);
     const c = clue.position;
     sites.push({
-      key: 's5', label: 'Stand 5', grove: G.name, puzzles: STAND5, kind: 'stones',
+      key: 's5', label: 'Stand 5', grove: G.name, puzzles: STANDS.s5, kind: 'stones',
       clue,
-      pedestal: createPedestal(scene, { x: c.x, z: c.z, facing: 0, woodTex: assets.pedestalWood, lamps: STAND5.length }),   // faces the way you came in
+      pedestal: createPedestal(scene, { x: c.x, z: c.z, facing: 0, woodTex: assets.pedestalWood, lamps: STANDS.s5.length }),   // faces the way you came in
       foundText: 'All four stones blaze gold - mushrooms, leaves, bamboo and reflection: the whole journey!',
       riseText: 'The ground in the middle of the ring rumbles...',
     });
