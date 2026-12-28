@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mx_noise_float, positionLocal, vec3, mix, smoothstep, float, texture, uv, vec2 } from 'three/tsl';
 import { heightAt, streamDistance, mulberry32 } from '../world/terrain.js';
-import { assetUrl } from '../config.js';
+import { assetUrl, loadSmallTexture } from '../config.js';
 
 /**
  * Clue 1: a small cluster of pale forest mushrooms, tucked low among the ferns. Easy to walk past -
@@ -299,11 +299,11 @@ export function createLeafClue(scene, spot, tree = null, from = null, free = () 
   });
   const smallSpot = (heaps.find((q) => q.name === 'L') || heaps[0])?.world || new THREE.Vector3(spot.x, y, spot.z);
   let stage = 0;                                                    // 0: one heap; 1: scattered into three shapes
-  new THREE.TextureLoader().load(assetUrl('textures/decaying_leaves.png'), (tex) => {
+  loadSmallTexture(new THREE.TextureLoader(), 'decaying_leaves', (tex) => {   // .webp (small) or the original .png
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     mat.map = tex; mat.needsUpdate = true;
     const t2 = tex.clone(); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; t2.needsUpdate = true; for (const t of leafTexs) t.value = t2; shapeMat.needsUpdate = true;
-  }, undefined, () => {});
+  });
 
   // loose leaves: a few lift off now and then when Oscar is close (something stirs underneath),
   // and a whole flurry flies up when he noses in

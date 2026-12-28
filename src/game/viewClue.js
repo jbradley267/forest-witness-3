@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { uniform, vec3, float, mix } from 'three/tsl';
 import { heightAt, mulberry32 } from '../world/terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { assetUrl } from '../config.js';
+import { assetUrl, loadSmallTexture } from '../config.js';
 
 /**
  * Clue 3: a picture that only appears from one spot (a nod to The Witness's environmental puzzles).
@@ -84,7 +84,9 @@ function buildStump(rand, tex) {
     bark.wrapS = THREE.MirroredRepeatWrapping;
     sideMat.map = bark; sideMat.normalMap = null; sideMat.color.set(0xffffff); sideMat.needsUpdate = true;
   };
-  img.src = assetUrl('textures/stump_top.png');
+  // the small WebP copy loads first; the original PNG is the fallback
+  img.addEventListener('error', () => { if (!img.src.endsWith('.png')) img.src = assetUrl('textures/stump_top.png'); }, { once: true });
+  img.src = assetUrl('textures/stump_top.webp');
   return mesh;
 }
 
@@ -202,7 +204,7 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
   // your bamboo_stock.png (public/assets/textures): each stalk becomes the picture, standing up and
   // always turned toward you, like a real stalk seen from any side. Without it, the drawn bamboo stays.
   let billboards = false;
-  new THREE.TextureLoader().load(assetUrl('textures/bamboo_stock.png'), (img) => {
+  loadSmallTexture(new THREE.TextureLoader(), 'bamboo_stock', (img) => {   // .webp (small) or the original .png
     img.colorSpace = THREE.SRGBColorSpace; img.anisotropy = 8;
     const aspect = img.image.width / img.image.height;
     const mat = new THREE.MeshStandardNodeMaterial({ map: img, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7 });
@@ -214,7 +216,7 @@ export function createViewClue(scene, spot, facing, seed = 13, tex = null) {
       st.material = mat;
     }
     billboards = true;
-  }, undefined, () => {});
+  });
 
   // the glow on a stump's cut top once it's been sniffed in the right order
   // (each stump has its own materials; the top one - the cut face - glows)

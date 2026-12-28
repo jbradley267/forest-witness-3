@@ -4,6 +4,10 @@ export const GAME_KEY = 'forestwitness3';
 // Big textures can move to a CDN later: VITE_ASSET_BASE=https://cdn.example.com/fw3/ in .env
 export const ASSET_BASE = import.meta.env.VITE_ASSET_BASE || './assets/';
 export const assetUrl = (p) => ASSET_BASE.replace(/\/?$/, '/') + p;
+/** Load textures/<name>: the small .webp copy first, the original .png if the WebP isn't there. */
+export const loadSmallTexture = (loader, name, onLoad) =>
+  loader.load(assetUrl(`textures/${name}.webp`), onLoad, undefined,
+    () => loader.load(assetUrl(`textures/${name}.png`), onLoad, undefined, () => {}));
 
 // CC0 assets from Poly Haven (downloaded by the setup script into public/assets/).
 export const HDRI = { '1k': 'hdri/misty_pines_1k.hdr', '2k': 'hdri/misty_pines_2k.hdr' };

@@ -84,7 +84,8 @@ async function loadLayer(entry, color, texRes) {
     ]);
     return { diff, nor, arm, scale: entry.scale ?? 1 };
   }
-  const diff = await load(entry.file, true, color);
+  // a .png picture loads its small .webp copy first, if there is one
+  const diff = entry.file.endsWith('.png') ? await loadEither(entry.file.replace(/\.png$/, '.webp'), entry.file, true, color) : await load(entry.file, true, color);
   return { diff, ...deriveMaps(diff.image), scale: entry.scale ?? 1 };
 }
 
