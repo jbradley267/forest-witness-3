@@ -138,7 +138,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   const celebrate = (s) => {
     party = { site: s, t: 0 };
     hud.toast('All six lamps glow!', 3000);
-    sfx.play('barks');
+    sfx.barkRun(totalSolved() >= TOTAL ? 4 : 12);   // a long, happy run of barks (shorter when the finale follows)
     for (const g of gates) g.open = gateOpen(g);
     if (leadOn()) {
       setTimeout(() => {
@@ -196,9 +196,9 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     controller.moveTarget = null; controller.onArrive = null;
     if (s.kind === 'trail') { controller.sniffing = true; sniffTimer = 1.2; sfx.rumble(0.8); }
     if (s.kind === 'view' || s.kind === 'reflect' || s.kind === 'stones') sfx.solved();   // a bright chime as the picture appears
-    // Oscar turns to face where the pedestal will rise and barks five times
+    // Oscar turns to face where the pedestal will rise and barks excitedly
     faceAt = { target: s.center().clone(), t: 4 };
-    sfx.play('barks');
+    sfx.barkRun(7);
     hud.toast(s.foundText, 4000);
     setTimeout(() => {
       // the camera swings round behind him, so you see the pedestal burst up
@@ -387,6 +387,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
   let muted = localStorage.getItem(`${GAME_KEY}:muted`) === '1';
   const applyMute = () => {
     sfx.muted = muted;
+    if (muted) { try { sfx.longRun?.stop(); } catch { /* already over */ } }   // stop a run of barks at once
     if (ambience) ambience.el.muted = muted;
     audioBtn.textContent = `Audio: ${muted ? 'Off' : 'On'}`;
   };

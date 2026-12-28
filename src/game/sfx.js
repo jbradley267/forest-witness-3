@@ -11,6 +11,10 @@ export class Sfx {
       if (k !== 'sniff') a.addEventListener('error', () => { a.src = assetUrl(AUDIO.fallbackBark); }, { once: true });
       this.files[k] = a;
     }
+    // FW2's long, excited barking: loaded whole, so any stretch of it can be played (see barkRun)
+    const fetchSound = (path) => fetch(assetUrl(path)).then((r) => (r.ok && !/text\/html/.test(r.headers.get('content-type') || '') ? r.arrayBuffer() : null)).catch(() => null);
+    this.longData = fetchSound(AUDIO.barkLong).then((d) => d || fetchSound(AUDIO.barkLong.replace(/\.mp3$/, '.wav')));   // the small MP3, or the original WAV
+    this.longBuf = null; this.longRun = null;
     // a recorded sneeze, if public/assets/audio/dog_sneeze.wav is there; otherwise a made-up one
     this.sneezeFile = new Audio(assetUrl('audio/dog_sneeze.wav'));
     this.sneezeFile.preload = 'auto'; this.sneezeFile.volume = 0.6; this.haveSneeze = true;
@@ -25,6 +29,34 @@ export class Sfx {
     const a = this.files[name];
     if (!a || this.muted) return;
     try { a.currentTime = 0; a.play().catch(() => {}); } catch { /* ignore */ }
+  }
+
+  /**
+   * A run of excited barking, about `seconds` long: a random stretch of the long recording that
+   * fades in quickly and fades out at the end, so it never sounds like the same clip twice.
+   * Without the recording, the five barks play instead.
+   */
+  barkRun(seconds = 7, volume = 0.6) {
+    if (this.muted) return;
+    if (!this.ctx) { this.play('barks'); return; }
+    const ctx = this.ctx;
+    const go = (buf) => {
+      if (!buf || !(buf.duration > seconds)) { this.play('barks'); return; }
+      try { this.longRun?.stop(); } catch { /* already stopped */ }
+      const src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+      const fadeOut = Math.min(2, seconds * 0.3);
+      src.buffer = buf;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(volume, t + 0.15);
+      g.gain.setValueAtTime(volume, t + seconds - fadeOut);
+      g.gain.linearRampToValueAtTime(0, t + seconds);
+      src.connect(g).connect(ctx.destination);
+      src.start(t, Math.random() * (buf.duration - seconds), seconds);
+      this.longRun = src;
+    };
+    if (this.longBuf) { go(this.longBuf); return; }
+    this.longData.then((data) => (data ? ctx.decodeAudioData(data.slice(0)) : null))
+      .then((buf) => { this.longBuf = buf; go(buf); }).catch(() => this.play('barks'));
   }
 
   tone(freqs, { type = 'triangle', gap = 0.11, length = 1.2, volume = 0.1 } = {}) {

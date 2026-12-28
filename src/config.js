@@ -35,7 +35,8 @@ export const TEXTURE_SETS = {
 export const AUDIO = {
   birds: 'fw2/audio/birds.mp3', sniff: 'fw2/audio/sniff.mp3',
   bark: 'audio/one_bark.wav',            // B key, Bark button, finding a clue
-  barks: 'audio/five_barks.wav',         // celebrating a finished stand
+  barks: 'audio/five_barks.wav',         // (fallback for the long, excited barking below)
+  barkLong: 'audio/bark_long.mp3',       // excited runs of barking: a clue found, a stand finished (FW2's bark, 23 s; .wav is the fallback)
   fallbackBark: 'fw2/audio/bark.wav',
 };
 

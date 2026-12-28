@@ -149,6 +149,10 @@ Misty Pines HDRI; Forest Leaves 02, Forest Ground 03, Brown Mud Leaves 01, Pine 
 
 From ForestWitness2 (copied into `public/assets/fw2/` by patch 01): textures (ground, bark, rock,
 pebbles, pedestal wood, Oscar, squirrel, clue objects...) and sounds (birds, bark, sniff).
+Oscar's own sounds in `public/assets/audio/`: `one_bark.wav` (B key, a right sniff), `bark_long.mp3`
+(FW2's long, excited barking, 275 KB; the original `bark_long.wav` is the fallback - a different stretch of it plays when a clue is found, about 7 s, and when
+a stand is finished, about 12 s; without it the shorter `five_barks.wav` plays) and `dog_sneeze.wav`
+(a wrong sniff; without it a made-up sneeze plays).
 
 **Texture sets** (Inspector, or `?tex=`): `mixed` (default: FW2 moss ground, Poly Haven needle litter
 around the trunks, FW2 pebbles along the stream, FW2 bark and rock), `polyhaven`, `fw2`. Colour-only FW2 textures get normal
