@@ -1,3 +1,4 @@
+import { createRules } from '../ui/rules.js';
 import * as THREE from 'three/webgpu';
 import { createScent } from './scent.js';
 import { Sfx } from './sfx.js';
@@ -405,6 +406,7 @@ export function createGame({ scene, camera, oscar, controller, treeSpots, assets
     b.blur();
   });
   overlay.querySelector('[data-act="back"]').addEventListener('click', () => leaveFocus());
+  createRules(overlay, () => site.key);                        // the "?" on the board: this stand's symbols explained
 
   let hintTimer = 0, traveling = false;
   const STUDY = 'Click the pedestal (or press E) to study it';

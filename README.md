@@ -99,6 +99,9 @@ clearing; walk up to it and press **E** to study it (E / Esc to step back). **B*
 On the board: click Oscar's face to start, trace along the lines to the exit at the top right, right-click
 to cancel. Rules as in ForestWitness2: pass every dot, never cross a broken line, keep different-coloured
 squares apart, and give every star exactly one partner of its colour in its region.
+**Stuck on what the symbols mean?** The small **?** at the left of the bar under the board opens a card
+explaining the symbol that stand introduces (with a drawing of it), plus a reminder of the older rules
+still in play. It never gives away an answer. Close it with x, Esc or the ? again.
 
 ## Controls (developer)
 **H** (or backtick) opens the Inspector: effects, tuning, quality, texture sets, progress (Reset progress
