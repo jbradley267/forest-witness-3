@@ -114,7 +114,7 @@ export function createStonesClue(scene, { x, z, r }, tex = null, seed = 5) {
     mesh.rotation.y = Math.atan2(x - sx, z - sz);                     // face the middle of the ring
     mesh.castShadow = mesh.receiveShadow = true;
     // the carving on the inner face: dim grey grooves that light up gold
-    const decalMat = new THREE.MeshStandardNodeMaterial({ map: carving(icon), transparent: true, depthWrite: false, color: 0x3a3833, roughness: 1, emissive: 0xffc25a, emissiveIntensity: 0 });
+    const decalMat = new THREE.MeshStandardNodeMaterial({ map: carving(icon), transparent: true, depthWrite: false, color: 0xf26b52, roughness: 1, emissive: 0xffc25a, emissiveIntensity: 0 });
     decalMat.polygonOffset = true; decalMat.polygonOffsetFactor = -2;
     const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), decalMat);
     decal.position.set(0, 1.35, 0.3);
@@ -215,7 +215,9 @@ export function createStonesClue(scene, { x, z, r }, tex = null, seed = 5) {
         if (chase > 0 && bi >= 0) { const ph = ((3.4 - chase) % 1.7) - bi * 0.32; run = ph > 0 && ph < 0.3 ? Math.sin(ph / 0.3 * Math.PI) : 0; }
         const pulse = found ? 0.85 + 0.15 * Math.sin(t * 2 + s.pos.x) : 1;
         s.decalMat.emissiveIntensity = Math.max(s.glow, run) * 2.2 * pulse + flash * 0.6 * Math.sin(flash * 20) ** 2;
-        s.decalMat.color.setRGB(0.23 + s.glow * 0.5, 0.22 + s.glow * 0.4, 0.2 + s.glow * 0.2);
+        // not yet lit: coral red, easy to read against the stone; lit: warming to the glowing gold
+        const g = Math.min(1, s.glow);
+        s.decalMat.color.setRGB(0.95 + (0.73 - 0.95) * g, 0.42 + (0.62 - 0.42) * g, 0.32 + (0.4 - 0.32) * g);
       }
     },
   };
